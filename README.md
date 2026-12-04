@@ -31,6 +31,37 @@ Real-time head-to-head Wordle. Two anonymous players are matched from the home p
    ```
    Then open `http://localhost:<PORT>/`.
 
+## Deploy (Docker Compose + nginx)
+
+The stack is three containers: **nginx** on port 80, the Node **app**, and **redis**. nginx proxies everything to the app, including Socket.IO WebSockets. All images are multi-arch, so it builds natively on a Raspberry Pi (64-bit OS).
+
+On the Pi:
+
+```bash
+curl -fsSL https://get.docker.com | sh      # once: install Docker + Compose
+sudo usermod -aG docker $USER               # once: then log out and back in
+git clone <your repo> pvpWordle && cd pvpWordle
+./deploy.sh                                 # build and start
+```
+
+| Command | What it does |
+| --- | --- |
+| `./deploy.sh` | build the app image, start or restart everything, wait for health, reload nginx, check the site through nginx |
+| `./deploy.sh --pull` | `git pull` first, then the same as above |
+| `./deploy.sh status` | container status and health |
+| `./deploy.sh logs` | follow the app logs |
+| `./deploy.sh down` | stop and remove the containers |
+
+Serve on another port with `HTTP_PORT=8080 ./deploy.sh`. Containers restart on their own after a reboot (`restart: unless-stopped`).
+
+Files: `Dockerfile`, `docker-compose.yml`, `deploy/nginx/default.conf`, `deploy.sh`.
+
+Notes:
+- Run **one** app container only. Rooms and games live in that process's memory.
+- Redeploying restarts the app, which ends any games in progress.
+- HTTP only for now. For HTTPS, put Cloudflare Tunnel or certbot in front, or add a TLS server block to the nginx config.
+- Locally, the app reads `REDIS_URL` (default `localhost:6379`). Compose sets it to `redis://redis:6379`.
+
 ## How a match works
 
 1. **Home (`public/index.html`).** Clicking Play emits `matchmaking:anon:join`. The server stores the player in a Redis sorted set, scored by timestamp.
@@ -79,7 +110,3 @@ public/
 
 ## Known issues
 
-- `src/classes/Game.js` logs the answer, and `console.log(this)` prints the whole game (including the answer) to the server console.
-- `Game.js` has a typo, `this.WORLE_ANSWER`, in its log line, so it logs `undefined`.
-- Disconnects are not handled. Queue cleanup and in-room abandonment are TODO.
-- The word list is fetched from a GitHub gist by both server and client. If it's unreachable, validation breaks.

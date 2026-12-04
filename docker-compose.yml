@@ -1,0 +1,58 @@
+# pvpWordle stack: nginx (public) -> app (Node + Socket.IO) -> redis (matchmaking queue)
+#
+# The app keeps rooms and games in memory, so run exactly ONE app container.
+# Scaling it out would need sticky sessions and shared game state.
+
+services:
+  app:
+    build: .
+    image: pvpwordle-app:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    expose:
+      - "3000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # The queue is wiped on every app start anyway, so no persistence needed
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      # override with HTTP_PORT=8080 ./deploy.sh if port 80 is taken
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      # mount the folder, not the single file: single-file mounts go stale when the file is edited
+      - ./deploy/nginx:/etc/nginx/conf.d:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

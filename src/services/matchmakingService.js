@@ -1,5 +1,6 @@
 import { Logger } from "../utils/logger.js";
 import { Redis } from "ioredis";
+import { config } from "../config/config.js";
 import { EventEmitter } from "node:events";
 import { getStringForRedis,getObjectFromRedisString } from "../utils/redisUtils.js";
 import userService from "./userService.js";
@@ -7,7 +8,7 @@ import roomManager from "../game/roomManager.js";
 
 const filename = import.meta.url;
 const logger = new Logger(filename);
-const redis = new Redis();
+const redis = config.REDIS_URL ? new Redis(config.REDIS_URL) : new Redis();
 const ANONYMOUS_MATCHMAKING_QUEUE_KEY = "fANONYMOUS_MATCHMAKING_QUEUE";
 const MATCHMAKING_WINDOW_SIZE = 100;
 export const matchmakingEvents = new EventEmitter();

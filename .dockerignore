@@ -1,0 +1,16 @@
+node_modules
+npm-debug.log
+.env
+.git
+.gitignore
+.DS_Store
+**/.DS_Store
+notes_to_self
+deploy
+docker-compose.yml
+Dockerfile
+.dockerignore
+deploy.sh
+*.md
+commands.txt
+data.json
