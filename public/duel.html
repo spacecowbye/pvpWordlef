@@ -147,26 +147,34 @@
     .tile-inner {
       width: 100%; height: 100%;
       position: relative;
-      transform-style: preserve-3d;
-      transition: transform 0.44s ease;
     }
-    .tile.flipping .tile-inner { transform: rotateX(90deg); }
+    /* Flat 2D squish: shrink the tile to a line, swap the colour at the midpoint, open again.
+       No 3D transforms, so the letter stays sharp and never gets re-rasterised mid-flip. */
+    .tile.flipping .tile-inner {
+      animation: tileSquish 0.5s ease-in-out both;
+      will-change: transform;
+    }
+    @keyframes tileSquish {
+      0%   { transform: scaleY(1); }
+      50%  { transform: scaleY(0); }
+      100% { transform: scaleY(1); }
+    }
     .tile-face, .tile-back {
       position: absolute; inset: 0;
       display: flex; align-items: center; justify-content: center;
       font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
       font-size: 2rem; font-weight: 700; text-transform: uppercase;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
       border-radius: 4px;
     }
     .tile-face { border: 2px solid var(--border); background: var(--bg); color: var(--text); }
     .tile.has-letter .tile-face { border-color: #565758; }
-    .tile-back { transform: rotateX(180deg); border: 2px solid transparent; }
+    .tile-back { opacity: 0; border: 2px solid transparent; }
     .tile.correct .tile-back { background: var(--green);  border-color: var(--green);  color: #fff; }
     .tile.present .tile-back { background: var(--yellow); border-color: var(--yellow); color: #fff; }
     .tile.absent  .tile-back { background: var(--gray);   border-color: var(--gray);   color: #fff; }
-    .tile.revealed .tile-inner { transform: rotateX(180deg); }
+    /* Applied at the midpoint of tileSquish, while the tile is zero height: swap faces */
+    .tile.revealed .tile-face { opacity: 0; }
+    .tile.revealed .tile-back { opacity: 1; }
 
     @keyframes shake {
       0%,100% { transform: translateX(0); }
@@ -180,6 +188,7 @@
     /* Opponent colour overlay: sits on top of a tile, never touches its letter or classes */
     .opp-overlay {
       position: absolute; inset: 0;
+      will-change: transform, opacity;
       border-radius: 4px;
       border: 2px solid transparent;
       z-index: 5;
@@ -362,6 +371,7 @@
   </main>
 </div>
 <script src="/socket.io/socket.io.js"></script>
+<script src="/tabPresence.js"></script>
 <script src="/duelDynamicUi.js"></script>
 <script src="/duelSocketEvents.js"></script>
 <script src="/wordleUtils.js"></script>
@@ -372,6 +382,8 @@ let opponentCurrentRow = 0;
 let waitingForServer = false;
 let opponentRevealRowDuration = 2000; 
 let currentGuess = '';
+let lastSubmittedGuess = '';
+let outOfAttempts = false; // we've used all 6 rows, still waiting on the opponent
 let gameOver     = false;
 let gameStarted  = true; 
 
@@ -458,7 +470,8 @@ function shakeCurrentRow() {
 function submitGuess() {
   if (gameOver) return;
   if (currentGuess.length !== 5) { setStatus('Not enough letters.'); shakeCurrentRow(); return; }
-  if (!isValidWordleWord(currentGuess)) { setStatus('Not in word list'); shakeCurrentRow(); return }
+  if (!isValidWordleWord(currentGuess)) { shakeCurrentRow(); showInvalidGuessToast(); return; }
+  lastSubmittedGuess = currentGuess;
   submitGuessToServer(currentGuess);
   currentGuess="";
   waitingForServer = true;
@@ -485,9 +498,9 @@ async function onGuessResult(arrayOfLettersAndStatus){
   currentRow++;
 
   if (currentRow >= 6) {
-    setStatus(`Game over. The word was ${ANSWER.toUpperCase()}.`);
-    setFooter('Better luck next time.');
-    gameOver = true;
+    // The game isn't over until the server says so: the opponent may still solve it
+    outOfAttempts = true;
+    setStatus('Out of attempts. Waiting for your opponent...');
     syncAllArrows();
     return;
   }
@@ -500,7 +513,7 @@ async function onGuessResult(arrayOfLettersAndStatus){
 }
 
 function handleKey(key) {
-  if (gameOver || !gameStarted || isAnimating()) return;
+  if (gameOver || outOfAttempts || !gameStarted || modalOpen || isAnimating()) return;
   let k = key.toUpperCase();
   if (k === 'ENTER')     { submitGuess(); return; }
   if (k === 'BACKSPACE') { deleteLetter(); return; }
@@ -524,6 +537,79 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     handleKey(key);
   }
+});
+
+// One of these is picked at random for the result dialog
+const WIN_LINES = [
+  'Wow. You know words. Truly groundbreaking.',
+  'Five letters in the right order. Alert the press.',
+  'Somewhere, a dictionary is mildly impressed.',
+  'Your opponent will think about this one in the shower.',
+  'Fast, smug and correct. Two out of three is fine.',
+];
+
+const LOSE_LINES = [
+  'All those grey tiles really suited you.',
+  'Bold strategy, guessing words that weren\'t the answer.',
+  'Have you considered vowels?',
+  'Plenty of letters. Just not the right ones.',
+];
+
+function pickLine(lines) {
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
+// Final result from the server, shown after the last reveal has finished
+function showGameOver({ outcome, reason, answer }) {
+  gameOver = true;
+  waitingForServer = false;
+  tabPresence.setBusy(false); // finished tab must not block Play in other tabs
+  syncAllArrows();
+
+  const results = {
+    win:  { title: 'You won',  message: pickLine(WIN_LINES) },
+    lose: { title: 'You lost', message: pickLine(LOSE_LINES) },
+    draw: { title: 'Draw',     message: 'Nobody solved it.' },
+  };
+  const tone = results[outcome] ? outcome : 'draw';
+  const result = results[tone];
+  setStatus(result.title);
+
+  return showGameModal({
+    tone,
+    eyebrow: 'Match over',
+    title: result.title,
+    answer,
+    message: result.message,
+    buttonText: 'Back home',
+  }).then(() => { window.location.href = '/'; });
+}
+
+window.addEventListener('duel:anon:game_over', (e) => {
+  // queued behind our own reveal so the final row plays before the result
+  queueAnimation(() => showGameOver(e.detail));
+});
+
+function showInvalidGuessToast() {
+  showBoardToast('Not a valid word', currentRow);
+}
+
+// Server rejected the guess: put it back on the board so it can be edited,
+// and unlock input (no guess_result will arrive for it).
+window.addEventListener('duel:anon:invalidGuess', () => {
+  currentGuess = lastSubmittedGuess;
+  paintCurrentRow();
+  waitingForServer = false;
+  shakeCurrentRow();
+  showInvalidGuessToast();
+});
+
+window.addEventListener('duel:anon:UNEXPECED_BEHAVIOIR', () => {
+  waitingForServer = false;
+  // same look as the other plain notifications: one line of text and OK
+  showGameModal({
+    message: 'Something went wrong with your last guess. It may not have been recorded.',
+  });
 });
 
 window.addEventListener(`duel:anon:guess_result`,( payload ) => {

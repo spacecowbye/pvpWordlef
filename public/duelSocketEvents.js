@@ -1,6 +1,9 @@
 // linked to duel.html
 // if url is not equal to room_id in payload then raise error?
 
+// This tab is in a duel, so other tabs of this browser must not start a match
+tabPresence.setBusy(true);
+
 let url = window.location.href;
 let chunks = url.split('/');
 let room_id = chunks.at(-1);
@@ -53,6 +56,11 @@ socket.on("duel:anon:IMPROPER_CONDUCT_LAD", () => {
   showError("This duel room is already full.");
 });
 
+// 6b. Same player already seated in this room (e.g. a second tab)
+socket.on("duel:anon:ALREADY_JOINED", () => {
+  showError("This duel is already open in another tab. Check there.");
+});
+
 // 7. Invalid arguements passed in by client
 socket.on("duel:anon:INVALID_ARGUEMENTS", () => {
   showError("Invalid room or player data");
@@ -64,6 +72,15 @@ socket.on("duel:anon:guess_result",(payload) => {
   let guessResultEvent = new CustomEvent('duel:anon:guess_result',{ detail: payload });
   window.dispatchEvent(guessResultEvent);  
 })
+socket.on(`duel:anon:game_over`,( payload )=> {
+  window.dispatchEvent(new CustomEvent(`duel:anon:game_over`, { detail : payload }));
+});
+socket.on(`duel:anon:invalidGuess`,( payload )=> {
+  window.dispatchEvent(new CustomEvent(`duel:anon:invalidGuess`, { detail : payload }));
+});
+socket.on(`duel:anon:UNEXPECED_BEHAVIOIR`,( payload )=> {
+  window.dispatchEvent(new CustomEvent(`duel:anon:UNEXPECED_BEHAVIOIR`, { detail : payload }));
+});
 socket.on(`duel:anon:opp_guess_result`,( payload )=> {
   let opponentGuessEvent = new CustomEvent(`duel:anon:opp_guess_result`, { detail : payload })
   window.dispatchEvent(opponentGuessEvent);

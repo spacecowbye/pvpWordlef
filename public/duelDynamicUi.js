@@ -16,24 +16,144 @@ function updateKeyboard(guess, evaluation) {
   });
 }
 
+const TILE_FLIP_MS = 500;     // one full flip, matches the tileFlip keyframes
+const TILE_STAGGER_MS = 100;  // delay between neighbouring tiles
+
 async function revealRow(row, guess, evaluation) {
   return new Promise(resolve => {
-    let done = 0;
     for (let c = 0; c < 5; c++) {
       let tile = getTile(row, c);
+      let inner = tile.querySelector('.tile-inner');
       let back = tile.querySelector('.tile-back');
       let tone = evaluation[c];
+
+      back.textContent = guess[c].toUpperCase();
+      inner.style.animationDelay = `${c * TILE_STAGGER_MS}ms`;
+      tile.classList.add('flipping'); // starts the single CSS flip
+
+      // colour lands at the midpoint, when the tile is edge-on and hidden
       setTimeout(() => {
-        tile.classList.add('flipping');
-        back.textContent = guess[c].toUpperCase();
-        setTimeout(() => {
-          tile.classList.remove('flipping');
-          tile.classList.add('revealed', tone);
-          done++;
-          if (done === 5) resolve();
-        }, 220);
-      }, c * 100);
+        tile.classList.add('revealed', tone);
+      }, c * TILE_STAGGER_MS + TILE_FLIP_MS / 2);
     }
+    setTimeout(resolve, 4 * TILE_STAGGER_MS + TILE_FLIP_MS + 20);
+  });
+}
+
+// ---------- Board toast ----------
+// Small non-blocking pill that pops up beside the current row, drifts up and
+// fades after 1.5s. Keys stay usable.
+const BOARD_TOAST_MS = 1500;
+
+function showBoardToast(message, row) {
+  injectStyles();
+  let container = document.querySelector('.board-container');
+  let targetRow = document.getElementById(`row-${row + 1}`);
+  if (!container || !targetRow) return;
+
+  // only one toast at a time
+  container.querySelectorAll('.board-toast').forEach(t => t.remove());
+
+  let toast = document.createElement('div');
+  toast.className = 'board-toast';
+  toast.setAttribute('role', 'status');
+  toast.textContent = message;
+  container.appendChild(toast);
+
+  let w = toast.offsetWidth;
+  let h = toast.offsetHeight;
+
+  if (window.matchMedia('(max-width: 480px)').matches) {
+    // phones: no room on the side, so surface just above the row
+    toast.style.left = `${(container.offsetWidth - w) / 2}px`;
+    toast.style.top  = `${targetRow.offsetTop - h - 8}px`;
+  } else {
+    // desktop: left of the board, clear of the player arrow
+    toast.style.left = `${-(w + 34)}px`;
+    toast.style.top  = `${targetRow.offsetTop + targetRow.offsetHeight / 2 - h / 2}px`;
+  }
+
+  setTimeout(() => toast.remove(), BOARD_TOAST_MS);
+}
+
+// ---------- Game modal ----------
+// True while a modal is open. Key input is ignored while it is, so typing
+// can't leak into the board behind the dialog.
+let modalOpen = false;
+
+// Built from the same classes as showNotification (.pvp-overlay,
+// .pvp-dialog-minimal, .pvp-dialog-text, .pvp-btn-minimal), so every dialog
+// in the game looks the same. Optional extras, used by the result dialog:
+//   eyebrow  small monospace label above the title, like the page's status line
+//   title    letter-spaced caps headline, like the brand mark
+//   answer   the word as five small tiles (green when tone is 'win')
+// Without a title it renders exactly like showNotification.
+// Resolves when dismissed: button, Enter, Escape, or a click on the backdrop.
+function showGameModal({ tone = 'neutral', eyebrow, title, message, answer, buttonText = 'OK' }) {
+  injectStyles();
+  modalOpen = true;
+
+  return new Promise(resolve => {
+    let overlay = document.createElement('div');
+    overlay.className = 'pvp-overlay';
+
+    let dialog = document.createElement('div');
+    dialog.className = `pvp-dialog-minimal pvp-dialog-${tone}`;
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
+
+    let add = (tag, className, text) => {
+      let el = document.createElement(tag);
+      el.className = className;
+      if (text) el.textContent = text;
+      dialog.appendChild(el);
+      return el;
+    };
+
+    if (eyebrow) add('p', 'pvp-dialog-eyebrow', eyebrow);
+    if (title)   add('h2', 'pvp-dialog-title', title);
+
+    if (answer) {
+      let row = add('div', 'pvp-answer');
+      row.setAttribute('role', 'img');
+      row.setAttribute('aria-label', `The word was ${answer.toUpperCase()}`);
+      [...answer].forEach((letter, i) => {
+        let tile = document.createElement('span');
+        tile.className = 'pvp-answer-tile';
+        tile.textContent = letter;
+        tile.style.animationDelay = `${120 + i * 60}ms`;
+        row.appendChild(tile);
+      });
+    }
+
+    add('p', title ? 'pvp-dialog-sub' : 'pvp-dialog-text', message);
+
+    let button = add('button', 'pvp-btn-minimal', buttonText);
+    button.type = 'button';
+
+    let close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      overlay.remove();
+      modalOpen = false;
+      resolve();
+    };
+
+    // Capture phase on document runs before the page's own key handler,
+    // so the Enter that dismisses the modal can't also submit a guess.
+    let onKey = (e) => {
+      if (e.key === 'Enter' || e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    };
+
+    button.addEventListener('click', close);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', onKey, true);
+
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
   });
 }
 
@@ -172,6 +292,106 @@ function injectStyles() {
 
     .pvp-btn-minimal:hover {
         filter: brightness(0.9);
+    }
+
+    /* ---------- Board toast ---------- */
+    .board-toast {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        background: var(--text);
+        color: var(--bg);
+        border-radius: 8px;
+        font-family: 'Clear Sans', sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+        z-index: 20;
+        transform-origin: bottom center;
+        animation: boardToastShow 1.5s cubic-bezier(.2, .8, .3, 1) forwards;
+    }
+
+    /* pops up, settles, holds, then drifts up and fades over 1.5s total */
+    @keyframes boardToastShow {
+        0%   { opacity: 0; transform: translateY(12px) scale(.7); }
+        12%  { opacity: 1; transform: translateY(-3px) scale(1.04); }
+        18%  { opacity: 1; transform: translateY(0) scale(1); }
+        70%  { opacity: 1; transform: translateY(-6px) scale(1); }
+        100% { opacity: 0; transform: translateY(-18px) scale(1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .board-toast { animation: none; opacity: 1; }
+    }
+
+    /* ---------- Result dialog ---------- */
+    /* Extends .pvp-dialog-minimal; borrows the page's own type styles. */
+    .pvp-dialog-eyebrow {               /* like #status and .meta */
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-family: monospace;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    .pvp-dialog-title {                 /* like .brand */
+        margin: 0 0 18px;
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+    }
+    .pvp-dialog-win .pvp-dialog-title { color: #8cc084; }
+
+    .pvp-dialog-sub {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+        letter-spacing: 0.02em;
+    }
+
+    .pvp-answer {
+        display: flex;
+        justify-content: center;
+        gap: 5px;
+        margin: 0 0 18px;
+    }
+
+    .pvp-answer-tile {                  /* a tiny revealed board tile */
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 4px;
+        background: var(--gray);
+        color: #fff;
+        font-size: 17px;
+        font-weight: 700;
+        text-transform: uppercase;
+        animation: pvpTilePop .32s cubic-bezier(.34, 1.56, .64, 1) both;
+    }
+    .pvp-dialog-win .pvp-answer-tile { background: var(--green); }
+
+    @keyframes pvpTilePop {
+        from { opacity: 0; transform: scale(.6); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    .pvp-btn-minimal:focus-visible {
+        outline: 2px solid rgba(244, 240, 234, 0.35);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pvp-answer-tile { animation: none; }
     }
 
     @keyframes pvpToastIn {

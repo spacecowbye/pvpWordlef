@@ -148,6 +148,7 @@
     <div id="start-screen">
       <h1 class="welcome-title">Ready for your <span>Duel</span>?</h1>
       <button class="play-btn" id="play-button" type="button">Play</button>
+      <p id="busy-note" role="status" hidden style="color:#8b8781;font-size:13px;margin:12px 0 0;">You're already in a game in another tab. Check there.</p>
     </div>
 
     <div id="queue-screen" aria-live="polite">
@@ -159,11 +160,10 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/tabPresence.js"></script>
 <script>
-    localStorage.removeItem("user_id");
-    localStorage.removeItem("room_id");
-
     let socket = io();
+    let queuing = false;
     socket.on('connect', () => {
       console.log('Connected:', socket.id);
     });
@@ -173,12 +173,25 @@
     document.getElementById(id).style.display = 'flex';
   }
 
-  document.getElementById('play-button').addEventListener('click', () => {
+  document.getElementById('play-button').addEventListener('click', async () => {
+    if (queuing) return;
+
+    // Another tab is already queued or in a duel: don't start a second match
+    if (await tabPresence.isOtherTabBusy()) {
+      document.getElementById('busy-note').hidden = false;
+      return;
+    }
+    document.getElementById('busy-note').hidden = true;
+
+    queuing = true;
+    tabPresence.setBusy(true);
     showScreen('queue-screen');
     
     socket.emit('matchmaking:anon:join');
     socket.on('connect_error', (err) => {
       console.error('Socket connection failed:', err.message);
+      queuing = false;
+      tabPresence.setBusy(false);
       showScreen('start-screen');
     });
 

@@ -60,6 +60,34 @@ export const registerSocketHandlers = (io) => {
         socketOpponent.emit(`duel:anon:opp_guess_result`,opponentGuessObject);
     });
 
+    // tell each player how the game ended, from their own point of view
+    gameManagerEvents.on(`duel:anon:game_over`,(payload) => {
+        const { winner_user_id, reason, answer, player_user_ids } = payload;
+        for(const user_id of player_user_ids){
+            const socketPlayer = userService.userIdToSocketMap.get(user_id);
+            if(!socketPlayer) continue;
+            const outcome = winner_user_id === null ? "draw" : (winner_user_id === user_id ? "win" : "lose");
+            socketPlayer.emit(`duel:anon:game_over`, { outcome, reason, answer });
+        }
+    });
+
+    // forward guess rejections and unexpected errors from gameManager to the player who caused them
+    gameManagerEvents.on(`duel:anon:invalidGuess`,(payload) => {
+        const { user_id, attemptedGuess } = payload;
+        const socketPlayer = userService.userIdToSocketMap.get(user_id);
+        if(socketPlayer){
+            socketPlayer.emit(`duel:anon:invalidGuess`, { attemptedGuess });
+        }
+    });
+
+    gameManagerEvents.on(`duel:anon:UNEXPECED_BEHAVIOIR`,(payload) => {
+        const { user_id } = payload;
+        const socketPlayer = userService.userIdToSocketMap.get(user_id);
+        if(socketPlayer){
+            socketPlayer.emit(`duel:anon:UNEXPECED_BEHAVIOIR`);
+        }
+    });
+
     io.on("connection",(socket) => {
         logger.info(`A new connection recieved from socket ${socket.id} `)
         
@@ -101,6 +129,10 @@ export const registerSocketHandlers = (io) => {
                     logger.error(`This should not have happened`);
                     logger.error(`How do we have a user verified by the mathchmaking service but unknow here`);
                     socket.emit(`duel:anon:USER_NOT_EXPECTED`);
+                    return;
+                case "ALREADY_JOINED":
+                    logger.warn(`Rejected a second join for ${user_id} in room ${room_id}`);
+                    socket.emit(`duel:anon:ALREADY_JOINED`);
                     return;
                 case "ROOM_IS_FULL":
                     socket.emit(`duel:anon:IMPROPER_CONDUCT_LAD`);

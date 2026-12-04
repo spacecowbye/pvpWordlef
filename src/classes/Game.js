@@ -27,7 +27,7 @@ export class Game{
         this.room_id = Room.room_id;
         this.players = Room.players;
         this.WORDLE_ANSWER = getRandomWordforWordle();
-        logger.info(`[WORDLE] For room_id ${this.room_id} the answer words is ${this.WORLE_ANSWER}`);
+        logger.info(`[WORDLE] For room_id ${this.room_id} the answer words is ${this.WORDLE_ANSWER}`);
         console.log(this);
     }
 }

@@ -78,6 +78,11 @@ class RoomManager{
         let room = this.roomIdToRoomMapping.get(room_id);
         return room.size;
     }
+    isPlayerInRoom(room_id, user_id){
+        const room = this.roomIdToRoomMapping.get(room_id);
+        return !!room && room.players.some(player => player.user_id === user_id);
+    }
+
     addPlayerToRoom(room_id, anonymousUserObject) {
     //room_id has been verified to true here
         const room = this.roomIdToRoomMapping.get(room_id);
@@ -91,9 +96,10 @@ class RoomManager{
         // Check if the player already exists in the room
         const isDuplicate = room.players.some(player => player.user_id === current_user_id);
         if (isDuplicate) {
+            // handleJoinRoom rejects this case first, so this is a safety net only.
+            // Don't exit: one bad join must not take the whole server down.
             logger.error(`Cannot join your own game ${current_user_id}`);
-            // #todo handle this later so that opening in new tab does not consider you as seperate player.
-            process.exit(1);
+            return;
         }
 
         // Check if room is already full (max 2 players)
@@ -127,6 +133,13 @@ class RoomManager{
         if(!verifiedAnonymousUser){
             logger.warn(`No pvpWordle for you`);
             //#TODO handle this return
+        }
+
+        // Same player already seated here (e.g. a second tab). Reject before the
+        // socket map is touched, so the first tab keeps its connection.
+        if(this.isPlayerInRoom(verified_room_id, user_id)){
+            logger.warn(`${user_id} is already in room ${verified_room_id}, rejecting second join`);
+            return { msg : "ALREADY_JOINED" };
         }
 
         const mappedRoom = roomManager.userIdToRoomMapping.get(user_id);

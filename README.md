@@ -2,7 +2,7 @@
 
 Real-time head-to-head Wordle. Two anonymous players are matched from the home page, land in a duel room at `/duel/:room_id`, and race to solve the same hidden word. Each player sees the opponent's progress as colours only, never the opponent's letters.
 
-**Status:** work in progress. Duels run end to end (matchmaking, joining, guessing, animations). Not yet done: win/loss end state, match timer, disconnect handling. See `todo.md` and `notes_to_self/plans.md`.
+**Status:** work in progress. Duels run end to end (matchmaking, joining, guessing, animations). A game ends when someone solves the word (the first solver wins) or both players run out of attempts (a draw). Not yet done: match timer, disconnect and reconnect handling. See `todo.md` and `notes_to_self/plans.md`.
 
 ## Stack
 
@@ -22,9 +22,8 @@ Real-time head-to-head Wordle. Two anonymous players are matched from the home p
    ```
    PORT=3000
    NODE_ENV=development
-   WORDLE_ALLOWED_WORDS_URL=...
    ```
-   `WORDLE_ALLOWED_WORDS_URL` is loaded into `src/config/config.js` but **nothing reads it yet**. The word-list URL is hard-coded in `src/utils/gameUtils.js` and `public/wordleUtils.js`.
+   The allowed-word list is fetched from a hard-coded GitHub gist in `src/utils/gameUtils.js` and `public/wordleUtils.js`.
 4. Run the server:
    ```bash
    npm start        # node src/index.js
@@ -82,7 +81,5 @@ public/
 
 - `src/classes/Game.js` logs the answer, and `console.log(this)` prints the whole game (including the answer) to the server console.
 - `Game.js` has a typo, `this.WORLE_ANSWER`, in its log line, so it logs `undefined`.
-- A game never reaches `FINISHED`. There is no server-side win or loss detection yet.
 - Disconnects are not handled. Queue cleanup and in-room abandonment are TODO.
-- `gameManager.js` emits `duel:anon:invalidGuess` and `duel:anon:UNEXPECED_BEHAVIOIR`, but nothing forwards them to a client.
 - The word list is fetched from a GitHub gist by both server and client. If it's unreachable, validation breaks.

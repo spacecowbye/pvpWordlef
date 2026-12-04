@@ -15,7 +15,8 @@
 
 3. gameManager
     - [x] Game object, `startGame`, guess processing and evaluation
-    - [ ] Win/loss detection and the `FINISHED` room state
+    - [x] Win/loss detection and the `FINISHED` room state (first to solve wins, draw when both run out)
+    - [x] Game over result modal, then back home
     - [ ] Reject duplicate and late guesses
     - [ ] Move room membership and start/end transitions into gameManager (roomManager still owns them)
     - [ ] 10 minute match timer
@@ -28,3 +29,4 @@
 4. Game start animation and game over animation
 5. If one person abandons the game, and reconnection to an active duel
 6. Registering users
+7. Reconnect is not supported for now: a dropped duel socket that rejoins is rejected as "already open in another tab"

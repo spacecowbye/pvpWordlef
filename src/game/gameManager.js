@@ -60,6 +60,7 @@ class GameManager{
                     opponentGuess : guessResultList[1]
                 }
                 gameManagerEvents.emit(`duel:anon:guess_result`,guessResultMetadata);
+                this.checkForGameOver(gameState, room_id, user_id, guessResultList[0]);
                 return ;
             }
             else{
@@ -70,12 +71,37 @@ class GameManager{
         catch ( err ){
             logger.warn(`Something very bad happened here`);
             console.log(err);
-            gameManagerEvents.emit(`duel:anon:UNEXPECED_BEHAVIOIR`);    
+            gameManagerEvents.emit(`duel:anon:UNEXPECED_BEHAVIOIR`, { room_id, user_id });    
         }
        
 
     }   
         
+    // Ends the game when this guess solved it, or when both players are out of attempts.
+    checkForGameOver(gameState, room_id, user_id, guessResult){
+        const solved = guessResult.every(letter => letter.status === "correct");
+        const player = gameState.players.find(p => p.user_id === user_id);
+        const opponent = gameState.players.find(p => p.user_id !== user_id);
+        const bothOutOfAttempts = player.attemptCount >= 6 && opponent.attemptCount >= 6;
+
+        if(!solved && !bothOutOfAttempts){
+            return;
+        }
+
+        gameState.room_status = "FINISHED";
+        const winner_user_id = solved ? user_id : null;
+        const reason = solved ? "solved" : "out_of_attempts";
+        logger.info(`Room ${room_id} finished: ${reason}, winner ${winner_user_id ?? "none"}`);
+
+        gameManagerEvents.emit(`duel:anon:game_over`, {
+            room_id,
+            winner_user_id,
+            reason,
+            answer : gameState.WORDLE_ANSWER,
+            player_user_ids : gameState.players.map(p => p.user_id)
+        });
+    }
+
     //input is room object
     startGame(Room){
         logger.info(`Starting game for room_id ${Room.room_id}`);
@@ -97,7 +123,7 @@ class GameManager{
 
         if(!isValidGuess){
             logger.warn(`Despite client side validation somebody made an invalid guess`);
-            gameManagerEvents.emit(`duel:anon:invalidGuess`)
+            gameManagerEvents.emit(`duel:anon:invalidGuess`, { room_id, user_id, attemptedGuess })
             return ;
         }
         logger.info(`Attempted guess by ${user_id}: "${cleaned_guess}" is valid`);
