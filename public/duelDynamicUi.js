@@ -37,6 +37,56 @@ async function revealRow(row, guess, evaluation) {
   });
 }
 
+// ---------- Opponent reveal ----------
+// Animations are serialized so the opponent's reveal never overlaps our own
+// reveal (or another opponent reveal) on the same row.
+let animationQueue = Promise.resolve();
+let pendingAnimations = 0;
+
+function queueAnimation(fn) {
+  pendingAnimations++;
+  let run = animationQueue.then(fn);
+  animationQueue = run.catch(() => {}).then(() => { pendingAnimations--; });
+  return run;
+}
+
+// True while any reveal (ours or the opponent's) is still playing.
+// Key input is ignored during this time so the board can't get out of sync.
+function isAnimating() {
+  return pendingAnimations > 0;
+}
+
+// Lays a colour-only overlay on each tile of `row` (never touches the tile's
+// own letter, classes or colours) and plays a flip.
+//   'flash'    : row is blank for us -> flip the colours in, hold ~0.5s, vanish.
+//   'flipBack' : row already has our letters -> flip the opponent colours over
+//                our tiles, then flip back so our own letters and colours return.
+function playOpponentRow(row, statuses, mode) {
+  const isFlash  = mode === 'flash';
+  const duration = isFlash ? 900 : 620;
+  const stagger  = isFlash ? 100 : 70;
+  const anim     = isFlash ? 'oppFlash' : 'oppFlipBack';
+
+  return new Promise(resolve => {
+    let overlays = [];
+    for (let c = 0; c < 5; c++) {
+      let tile = getTile(row, c);
+      if (!tile) continue;
+      let ov = document.createElement('div');
+      ov.className = `opp-overlay ${statuses[c] || 'absent'}`;
+      ov.style.animation = `${anim} ${duration}ms ease-in-out ${c * stagger}ms both`;
+      tile.appendChild(ov);
+      overlays.push(ov);
+    }
+    // Timer instead of animationend so the queue can never stall
+    // (e.g. if the tab is backgrounded and animations are paused).
+    setTimeout(() => {
+      overlays.forEach(o => o.remove());
+      resolve();
+    }, duration + 4 * stagger + 50);
+  });
+}
+
 function injectStyles() {
     if (stylesInjected) return;
     stylesInjected = true;

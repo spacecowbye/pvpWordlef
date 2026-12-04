@@ -177,6 +177,36 @@
     }
     .tile.shake { animation: shake 0.4s ease; }
 
+    /* Opponent colour overlay: sits on top of a tile, never touches its letter or classes */
+    .opp-overlay {
+      position: absolute; inset: 0;
+      border-radius: 4px;
+      border: 2px solid transparent;
+      z-index: 5;
+      pointer-events: none;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .opp-overlay.correct { background: var(--green);  border-color: var(--green); }
+    .opp-overlay.present { background: var(--yellow); border-color: var(--yellow); }
+    .opp-overlay.absent  { background: var(--gray);   border-color: var(--gray); }
+
+    /* Row is empty for us: flip colours in, hold, then fade away */
+    @keyframes oppFlash {
+      0%   { transform: perspective(400px) rotateX(90deg);  opacity: 1; }
+      24%  { transform: perspective(400px) rotateX(0deg);   opacity: 1; }
+      80%  { transform: perspective(400px) rotateX(0deg);   opacity: 1; }
+      100% { transform: perspective(400px) rotateX(0deg);   opacity: 0; }
+    }
+
+    /* Row has our letters: flip opponent colour over, then flip back to ours */
+    @keyframes oppFlipBack {
+      0%   { transform: perspective(400px) rotateX(90deg);  }
+      35%  { transform: perspective(400px) rotateX(0deg);   }
+      65%  { transform: perspective(400px) rotateX(0deg);   }
+      100% { transform: perspective(400px) rotateX(-90deg); }
+    }
+
     #keyboard {
       width: 100%; max-width: 500px;
       display: flex; flex-direction: column; gap: 8px;
@@ -444,7 +474,7 @@ async function onGuessResult(arrayOfLettersAndStatus){
   console.log(`The word user guessed was : ${guess}`);
   console.log(`Its evaluation is `);
   console.log(evaluation);
-  await revealRow(currentRow,guess,evaluation);
+  await queueAnimation(() => revealRow(currentRow, guess, evaluation));
   updateKeyboard(guess,evaluation);
   if (evaluation.every(e => e === 'correct')) {
     setStatus(['Brilliant!','Magnificent!','Impressive!','Splendid!','Great!','Phew!'][currentRow]);
@@ -470,7 +500,7 @@ async function onGuessResult(arrayOfLettersAndStatus){
 }
 
 function handleKey(key) {
-  if (gameOver || !gameStarted) return;
+  if (gameOver || !gameStarted || isAnimating()) return;
   let k = key.toUpperCase();
   if (k === 'ENTER')     { submitGuess(); return; }
   if (k === 'BACKSPACE') { deleteLetter(); return; }
@@ -526,8 +556,24 @@ window.addEventListener(`duel:anon:opp_guess_result`,(payload) => {
 // }
   let opponentGuessObject = payload.detail;
   let { opponentCurrentRow , opponentGuess} = opponentGuessObject ; 
-  opponentCurrentRow = Number(opponentCurrentRow);
-  updateOpponentArrow(opponentCurrentRow);
+  // The server sends how many guesses the opponent has made, so the row they
+  // just guessed in is one above their arrow. Animate that row first, then
+  // move the arrow down to the next row.
+  let nextRow  = Number(opponentCurrentRow);
+  let guessRow = nextRow - 1;
+  let statuses = (opponentGuess || []).map(t => t.status);
+
+  queueAnimation(async () => {
+    if (guessRow < currentRow) {
+      // Opponent is above us: our letters are already on that row
+      await playOpponentRow(guessRow, statuses, 'flipBack');
+    } else {
+      // Opponent is on/below our row: it's blank for us
+      await playOpponentRow(guessRow, statuses, 'flash');
+    }
+    opponentCurrentRow = nextRow;
+    updateOpponentArrow(nextRow);
+  });
 
 })
 

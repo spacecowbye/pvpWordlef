@@ -1,3 +1,5 @@
 node_modules
 .env
 notes_to_self
+.DS_Store
+src/.DS_store
