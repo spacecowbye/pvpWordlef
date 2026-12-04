@@ -52,7 +52,9 @@ git clone <your repo> pvpWordle && cd pvpWordle
 | `./deploy.sh logs` | follow the app logs |
 | `./deploy.sh down` | stop and remove the containers |
 
-Serve on another port with `HTTP_PORT=8080 ./deploy.sh`. Containers restart on their own after a reboot (`restart: unless-stopped`).
+**Port 80 already in use** (for example by another web app on the Pi): pick another port once with `echo "HTTP_PORT=8080" >> .env`, then run `./deploy.sh`. The game is then at `http://<pi-ip>:8080`. The script checks the port before starting anything and tells you if it's taken.
+
+Containers restart on their own after a reboot (`restart: unless-stopped`).
 
 Files: `Dockerfile`, `docker-compose.yml`, `deploy/nginx/default.conf`, `deploy.sh`.
 

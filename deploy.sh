@@ -8,7 +8,9 @@
 #   ./deploy.sh logs       follow app logs (Ctrl+C to stop)
 #   ./deploy.sh down       stop and remove the containers
 #
-# Set HTTP_PORT to serve on something other than port 80, e.g.
+# Port 80 already taken (another web app on the Pi)? Pick another port once:
+#   echo "HTTP_PORT=8080" >> .env
+# or for a single run:
 #   HTTP_PORT=8080 ./deploy.sh
 
 set -euo pipefail
@@ -16,6 +18,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 COMPOSE="docker compose"
+
+# Host port nginx listens on. Taken from the environment, then from .env,
+# then defaults to 80. Put HTTP_PORT=8080 in .env to make it stick.
+if [ -z "${HTTP_PORT:-}" ] && [ -f .env ]; then
+  HTTP_PORT="$(grep -E '^HTTP_PORT=' .env | tail -1 | cut -d= -f2- | tr -d "\"' " || true)"
+fi
 HTTP_PORT="${HTTP_PORT:-80}"
 export HTTP_PORT
 
@@ -26,6 +34,20 @@ require_docker() {
   command -v docker >/dev/null 2>&1 || fail "Docker is not installed. On a Pi: curl -fsSL https://get.docker.com | sh"
   docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is missing (the 'docker compose' plugin)."
   docker info >/dev/null 2>&1 || fail "Can't talk to Docker. Is it running, and is your user in the 'docker' group?"
+}
+
+# Fail early, before anything starts, if another program already owns the port.
+check_port_free() {
+  # On a redeploy our own nginx already holds the port, which is fine
+  local published
+  published="$($COMPOSE port nginx 80 2>/dev/null || true)"
+  case "$published" in *":$HTTP_PORT") return 0 ;; esac
+
+  # ss ships with Raspberry Pi OS; elsewhere skip the check and let compose report it
+  command -v ss >/dev/null 2>&1 || return 0
+  if ss -ltnH "sport = :$HTTP_PORT" 2>/dev/null | grep -q .; then
+    fail "Port $HTTP_PORT is already used by another program. Add HTTP_PORT=8080 (or any free port) to .env and run ./deploy.sh again."
+  fi
 }
 
 wait_for_healthy() {
@@ -49,6 +71,9 @@ deploy() {
     info "Pulling latest code..."
     git pull --ff-only
   fi
+
+  info "Using port ${HTTP_PORT}"
+  check_port_free
 
   info "Building the app image..."
   $COMPOSE build app
