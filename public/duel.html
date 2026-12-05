@@ -16,7 +16,8 @@
       --muted:          #8b8781;
       --green:          #538d4e;
       --yellow:         #b59f3b;
-      --gray:           #3a3a3c;
+      --gray:           #3a3a3c; /* letter not in the word: darker than an unused key */
+      --key-unused:     #818384; /* untried key: light gray, as in dark-mode Wordle */
       --player-color:   #538d4e; /* Green for Player */
       --opponent-color: #e63946; /* Red for Opponent */
     }
@@ -338,7 +339,7 @@
     .key {
       flex: 1 1 0; min-width: 0;
       height: 60px; padding: 0;
-      border: 1px solid #222; background: #1a1a1a; color: var(--text);
+      border: 1px solid var(--key-unused); background: var(--key-unused); color: #fff;
       border-radius: 10px;
       font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
       font-size: 15px; font-weight: 700; text-transform: uppercase;
@@ -354,7 +355,7 @@
     .key:active { filter: brightness(0.85); }
     .key.correct { background: var(--green);  border-color: var(--green);  color: #fff; }
     .key.present { background: var(--yellow); border-color: var(--yellow); color: #fff; }
-    .key.absent  { background: #4a4a4d; border-color: #4a4a4d; color: #fff; }
+    .key.absent  { background: var(--gray); border-color: var(--gray); color: #fff; }
 
     .footer {
       margin-top: 8px;
