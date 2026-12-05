@@ -55,10 +55,11 @@ deploy() {
 
   wait_for_healthy
 
-  # compose doesn't restart nginx when only its config changed, so test and reload it
-  info "Checking and reloading the nginx config..."
-  $COMPOSE exec -T nginx nginx -t -q || fail "nginx config is invalid (deploy/nginx/default.conf)"
-  $COMPOSE exec -T nginx nginx -s reload
+  # nginx.conf is a single-file mount, which keeps showing the old file after a
+  # git pull, so a reload isn't enough: test the new file, then recreate nginx
+  info "Checking the nginx config and recreating nginx..."
+  $COMPOSE run --rm --no-deps -T nginx nginx -t -q || fail "nginx config is invalid (nginx.conf)"
+  $COMPOSE up -d --no-deps --force-recreate nginx
 
   # end-to-end: a page must come back through nginx, not just from the app
   info "Checking the site through nginx..."

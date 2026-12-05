@@ -6,7 +6,7 @@ npm-debug.log
 .DS_Store
 **/.DS_Store
 notes_to_self
-deploy
+nginx.conf
 docker-compose.yml
 Dockerfile
 .dockerignore

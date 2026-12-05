@@ -46,7 +46,7 @@ git clone <your repo> pvpWordle && cd pvpWordle
 
 | Command | What it does |
 | --- | --- |
-| `./deploy.sh` | build the app image, start or restart everything, wait for health, reload nginx, check the site through nginx |
+| `./deploy.sh` | build the app image, start or restart everything, wait for health, test `nginx.conf` and recreate nginx, check the site through nginx |
 | `./deploy.sh --pull` | `git pull` first, then the same as above |
 | `./deploy.sh status` | container status and health |
 | `./deploy.sh logs` | follow the app logs |
@@ -57,7 +57,7 @@ The port is fixed: the app listens on 7001 inside Docker, and nginx is published
 
 Containers restart on their own after a reboot (`restart: unless-stopped`).
 
-Files: `Dockerfile`, `docker-compose.yml`, `deploy/nginx/default.conf`, `deploy.sh`.
+Files: `Dockerfile`, `docker-compose.yml`, `nginx.conf`, `deploy.sh`.
 
 Notes:
 - Run **one** app container only. Rooms and games live in that process's memory.

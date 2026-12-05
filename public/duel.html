@@ -179,22 +179,11 @@
     }
     .card-name.pending { opacity: 0; }
 
-    /* One pip per guess used */
-    .pips { display: flex; gap: 4px; }
-    .player-card.you .pips { flex-direction: row-reverse; }
-    .pips i {
-      width: 7px; height: 7px;
-      border-radius: 2px;
-      background: var(--border);
-      transition: background 0.3s ease;
-    }
-    .pips i.used { background: var(--accent); opacity: 0.85; }
-
     @media (max-width: 760px) {
       .arena {
         grid-template-columns: 1fr 1fr;
         grid-template-areas: "you opp" "board board";
-        align-items: end; /* pips line up even if one name wraps */
+        align-items: end; /* names line up at the bottom even if one wraps */
         row-gap: 14px;
         column-gap: 16px;
         width: min(100%, 380px);
@@ -203,8 +192,8 @@
       .board-section { justify-self: center; }
       .player-card.you { justify-self: start; text-align: left; align-items: flex-start; }
       .player-card.opp { justify-self: end; text-align: right; align-items: flex-end; }
-      .player-card.you .card-label, .player-card.you .pips { flex-direction: row; }
-      .player-card.opp .card-label, .player-card.opp .pips { flex-direction: row-reverse; }
+      .player-card.you .card-label { flex-direction: row; }
+      .player-card.opp .card-label { flex-direction: row-reverse; }
       .card-name { font-size: 13px; }
     }
 
@@ -413,7 +402,6 @@
       <aside class="player-card you" aria-label="You">
         <span class="card-label">You</span>
         <span class="card-name pending" id="you-name">&nbsp;</span>
-        <div class="pips" id="you-pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </aside>
 
       <section class="board-section" aria-label="Wordle board">
@@ -472,7 +460,6 @@
       <aside class="player-card opp" aria-label="Opponent">
         <span class="card-label">Opponent</span>
         <span class="card-name pending" id="opp-name">&nbsp;</span>
-        <div class="pips" id="opp-pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </aside>
       </div>
 
@@ -634,7 +621,6 @@ async function onGuessResult(arrayOfLettersAndStatus){
   console.log(`Its evaluation is `);
   console.log(evaluation);
   await queueAnimation(() => revealRow(currentRow, guess, evaluation));
-  setPips('you-pips', currentRow + 1);
   updateKeyboard(guess,evaluation);
   if (evaluation.every(e => e === 'correct')) {
     setStatus(['Brilliant!','Magnificent!','Impressive!','Splendid!','Great!','Phew!'][currentRow]);
@@ -775,10 +761,7 @@ window.addEventListener('duel:anon:game_over', (e) => {
   queueAnimation(() => showGameOver(e.detail));
 });
 
-// Side cards: random names from the server, one pip per guess used
-function setPips(id, used) {
-  document.querySelectorAll(`#${id} i`).forEach((pip, i) => pip.classList.toggle('used', i < used));
-}
+// Side cards: random names from the server
 
 function setName(id, name) {
   const el = document.getElementById(id);
@@ -858,10 +841,8 @@ function restoreFromSnapshot({ you, opponent }) {
   lastSubmittedGuess = '';
   waitingForServer = false;
   outOfAttempts = currentRow >= 6;
-  setPips('you-pips', currentRow);
 
   opponentCurrentRow = opponent.attemptCount;
-  setPips('opp-pips', opponent.attemptCount);
 
   setName('you-name', you.name);
   setName('opp-name', opponent.name);
@@ -940,7 +921,6 @@ window.addEventListener(`duel:anon:opp_guess_result`,(payload) => {
     }
     opponentCurrentRow = nextRow;
     updateOpponentArrow(nextRow);
-    setPips('opp-pips', nextRow);
   });
 
 })
