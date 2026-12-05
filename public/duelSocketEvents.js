@@ -72,6 +72,9 @@ socket.on("duel:anon:guess_result",(payload) => {
   let guessResultEvent = new CustomEvent('duel:anon:guess_result',{ detail: payload });
   window.dispatchEvent(guessResultEvent);  
 })
+socket.on(`duel:anon:PLAYER_NAMES`,( payload )=> {
+  window.dispatchEvent(new CustomEvent(`duel:anon:PLAYER_NAMES`, { detail : payload }));
+});
 socket.on(`duel:anon:game_over`,( payload )=> {
   window.dispatchEvent(new CustomEvent(`duel:anon:game_over`, { detail : payload }));
 });

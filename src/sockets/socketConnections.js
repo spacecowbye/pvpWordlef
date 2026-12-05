@@ -111,7 +111,13 @@ export const registerSocketHandlers = (io) => {
             }
 
             //todo verify room and user before passing them on.
-            const { msg } = roomManager.handleJoinRoom(verified_room_id,verified_user_id, socket); 
+            const { msg } = roomManager.handleJoinRoom(verified_room_id,verified_user_id, socket);
+
+            // seated players get both display names for the side panels
+            if(msg === "READY_PLAYER_ONE" || msg === "READY_PLAYER_TWO"){
+                socket.emit(`duel:anon:PLAYER_NAMES`, roomManager.getPlayerNames(verified_room_id, verified_user_id));
+            }
+
             switch(msg){
                 case "NO_SUCH_ROOM_ON_SERVER":
                     logger.info(`Emitting event for NO_SUCH_ROOM_ON_SERVER`);

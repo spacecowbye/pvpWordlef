@@ -73,7 +73,13 @@ function showBoardToast(message, row) {
     toast.style.top  = `${targetRow.offsetTop + targetRow.offsetHeight / 2 - h / 2}px`;
   }
 
-  setTimeout(() => toast.remove(), BOARD_TOAST_MS);
+  // the toast floats over the "you" name card, so fade the card out meanwhile
+  let card = document.querySelector('.player-card.you');
+  card?.classList.add('under-toast');
+  setTimeout(() => {
+    toast.remove();
+    if (!container.querySelector('.board-toast')) card?.classList.remove('under-toast');
+  }, BOARD_TOAST_MS);
 }
 
 // ---------- Game modal ----------

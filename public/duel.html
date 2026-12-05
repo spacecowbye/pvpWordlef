@@ -96,6 +96,86 @@
       margin: 0;
     }
 
+    /* Board in the middle, a name card on each side (you left, opponent right, like the arrows) */
+    .arena {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-areas: "you board opp";
+      align-items: center;
+      column-gap: 48px;
+      width: min(100%, 760px);
+    }
+    .board-section { grid-area: board; }
+    .player-card.you { grid-area: you; justify-self: end; text-align: right; align-items: flex-end; }
+    .player-card.opp { grid-area: opp; justify-self: start; text-align: left; align-items: flex-start; }
+
+    .player-card {
+      --accent: var(--player-color);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 160px;
+      transition: opacity 0.2s ease;
+    }
+    .player-card.under-toast { opacity: 0.15; }
+    @media (max-width: 760px) { .player-card.under-toast { opacity: 1; } }
+    .player-card.opp { --accent: var(--opponent-color); }
+
+    .card-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-family: monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .card-label::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .player-card.you .card-label { flex-direction: row-reverse; }
+
+    .card-name {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--text);
+      min-height: 19px;
+      transition: opacity 0.3s ease;
+    }
+    .card-name.pending { opacity: 0; }
+
+    /* One pip per guess used */
+    .pips { display: flex; gap: 4px; }
+    .player-card.you .pips { flex-direction: row-reverse; }
+    .pips i {
+      width: 7px; height: 7px;
+      border-radius: 2px;
+      background: var(--border);
+      transition: background 0.3s ease;
+    }
+    .pips i.used { background: var(--accent); opacity: 0.85; }
+
+    @media (max-width: 760px) {
+      .arena {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas: "you opp" "board board";
+        align-items: end; /* pips line up even if one name wraps */
+        row-gap: 18px;
+        width: min(100%, 310px);
+      }
+      .board-section { justify-self: center; }
+      .player-card.you { justify-self: start; text-align: left; align-items: flex-start; }
+      .player-card.opp { justify-self: end; text-align: right; align-items: flex-end; }
+      .player-card.you .card-label, .player-card.you .pips { flex-direction: row; }
+      .player-card.opp .card-label, .player-card.opp .pips { flex-direction: row-reverse; }
+      .card-name { font-size: 13px; }
+    }
+
     /* Container holding board & dynamic player/opponent arrows */
     .board-container {
       position: relative;
@@ -276,7 +356,14 @@
     <div id="game-content">
       <p id="status" role="status" aria-live="polite">Guess the word.</p>
 
-      <section aria-label="Wordle board">
+      <div class="arena">
+      <aside class="player-card you" aria-label="You">
+        <span class="card-label">You</span>
+        <span class="card-name pending" id="you-name">&nbsp;</span>
+        <div class="pips" id="you-pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </aside>
+
+      <section class="board-section" aria-label="Wordle board">
         <div class="board-container">
           <!-- Dynamic Arrow Indicators -->
           <div id="player-arrow" class="row-arrow player-arrow" aria-hidden="true" title="Your row"></div>
@@ -328,6 +415,13 @@
           </div>
         </div>
       </section>
+
+      <aside class="player-card opp" aria-label="Opponent">
+        <span class="card-label">Opponent</span>
+        <span class="card-name pending" id="opp-name">&nbsp;</span>
+        <div class="pips" id="opp-pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </aside>
+      </div>
 
       <div id="keyboard" role="group" aria-label="Virtual keyboard">
         <div class="key-row">
@@ -488,6 +582,7 @@ async function onGuessResult(arrayOfLettersAndStatus){
   console.log(`Its evaluation is `);
   console.log(evaluation);
   await queueAnimation(() => revealRow(currentRow, guess, evaluation));
+  setPips('you-pips', currentRow + 1);
   updateKeyboard(guess,evaluation);
   if (evaluation.every(e => e === 'correct')) {
     setStatus(['Brilliant!','Magnificent!','Impressive!','Splendid!','Great!','Phew!'][currentRow]);
@@ -590,6 +685,23 @@ window.addEventListener('duel:anon:game_over', (e) => {
   queueAnimation(() => showGameOver(e.detail));
 });
 
+// Side cards: random names from the server, one pip per guess used
+function setPips(id, used) {
+  document.querySelectorAll(`#${id} i`).forEach((pip, i) => pip.classList.toggle('used', i < used));
+}
+
+function setName(id, name) {
+  const el = document.getElementById(id);
+  el.textContent = name;
+  el.classList.remove('pending');
+}
+
+window.addEventListener('duel:anon:PLAYER_NAMES', (e) => {
+  const { you, opponent } = e.detail || {};
+  setName('you-name', you || 'You');
+  setName('opp-name', opponent || 'Opponent');
+});
+
 function showInvalidGuessToast() {
   showBoardToast('Not a valid word', currentRow);
 }
@@ -659,6 +771,7 @@ window.addEventListener(`duel:anon:opp_guess_result`,(payload) => {
     }
     opponentCurrentRow = nextRow;
     updateOpponentArrow(nextRow);
+    setPips('opp-pips', nextRow);
   });
 
 })

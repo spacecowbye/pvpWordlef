@@ -3,6 +3,7 @@ import userService from "../services/userService.js";
 import { Logger } from "../utils/logger.js";
 import { dumpToDebugFile, generateRoomId } from "../utils/randomUtils.js";
 import gameManager from "./gameManager.js";
+import { generateUsernameExcept } from "../utils/usernameUtils.js";
 
 const filename = import.meta.url;
 const logger = new Logger(filename);
@@ -31,6 +32,14 @@ class RoomManager{
         logger.info(playerA);
 
         const players = [playerA, playerB];
+
+        // Same random name on both sides would be confusing: reroll the second one.
+        // The live player objects are in userService (playerA/B here are Redis copies).
+        const liveA = userService.verifyUser(playerA.user_id);
+        const liveB = userService.verifyUser(playerB.user_id);
+        if(liveA && liveB && liveA.username === liveB.username){
+            liveB.username = generateUsernameExcept(liveA.username);
+        }
 
         const room_id = this.generateUniqueRoomId();
         const room = new Room(room_id,players);
@@ -77,6 +86,18 @@ class RoomManager{
         // otherwise it wouldnt reach this stage
         let room = this.roomIdToRoomMapping.get(room_id);
         return room.size;
+    }
+    // Display names for one player's point of view: { you, opponent }
+    getPlayerNames(room_id, user_id){
+        const room = this.roomIdToRoomMapping.get(room_id);
+        if(!room) return null;
+        const opponent_user_id = room.expectedPlayers
+            .map(player => player.user_id)
+            .find(id => id !== user_id);
+        return {
+            you : userService.verifyUser(user_id)?.username ?? "You",
+            opponent : userService.verifyUser(opponent_user_id)?.username ?? "Opponent",
+        };
     }
     isPlayerInRoom(room_id, user_id){
         const room = this.roomIdToRoomMapping.get(room_id);
