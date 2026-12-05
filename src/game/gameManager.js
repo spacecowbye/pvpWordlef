@@ -131,7 +131,7 @@ class GameManager{
     //   room_id, status : "UNFINISHED" | "FINISHED",
     //   you      : { name, attemptCount, rows : [[{ letter, status } x5], ...] },
     //   opponent : { name, attemptCount },  // their colours are a one-off animation; only
-    //                                       // the count (arrow + pips) stays on screen
+    //                                       // the count (their arrow) stays on screen
     //   result   : null | { outcome, reason, answer }                       // answer only once finished
     // }
     getSnapshotFor(room_id, user_id){

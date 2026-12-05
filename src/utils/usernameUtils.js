@@ -1,15 +1,15 @@
 // Random display names for anonymous players: a grand title, sarcastically undercut.
-// "<prefix> <title>", e.g. "Discount Shakespeare", "Self-Proclaimed Lexicographer".
+// "<prefix> <title>", e.g. "Discount Shakespeare", "Retired GrammarNazi", "Unhinged Capybara".
 // Keep both parts short: the name card shows at most two lines.
 
 export const WORDS = [
+    // Sarcastic & Undercutting
     "Self-Proclaimed",
     "Allegedly A",
     "Award-Losing",
     "Vowelless",
     "Overconfident",
     "Semi-Literate",
-    "Very Humble",
     "Confidently Wrong",
     "Discount",
     "Off-Brand",
@@ -19,7 +19,8 @@ export const WORDS = [
     "Wannabe",
     "Part-Time",
     "Freelance",
-    "Unpaid Intern",
+    "Unpaid",
+    "Underpaid",
     "Retired",
     "Former",
     "Honorary",
@@ -33,48 +34,78 @@ export const WORDS = [
     "Definitely A",
     "World's Okayest",
     "Probably A",
-    "Lukewarm",
-    "Mid",
+
+    // Medieval & Noble
+    "Exiled",
+    "Disgraced",
+    "Feudal",
+    "Outlawed",
+    "Rogue",
+    "Ye Olde",
+    "Cursed",
+    "Jousting",
+
+    // Chaotic Energy
+    "Unhinged",
+    "Chaotic",
 ];
 
 export const NOUNS = [
+    // Literary & Word Nerds
+    "Shakespeare",
+    "GrammarNazi",
+    "English Teacher",
+    "Polymath",
     "Wordsmith",
-    "Genius",
     "Lexicographer",
     "Linguist",
     "Poet",
     "Scholar",
-    "Mastermind",
     "Thesaurus",
     "Dictionary",
     "Spellchecker",
     "Prodigy",
     "Grandmaster",
-    "Bookworm",
     "Professor",
-    "Philosopher",
     "Oracle",
-    "Legend",
-    "Mind Reader",
     "Word Wizard",
     "Vowel Expert",
-    "Strategist",
-    "Champion",
-    "Prophet",
-    "Intellectual",
-    "Polymath",
-    "Know-It-All",
-    "Shakespeare",
-    "English Teacher",
-    "Crossword Champ",
-    "Spelling Bee Winner",
     "Autocorrect",
-    "Word Nerd",
+    "Scribe",
+    "Pedant",
+
+    // Medieval & Royal
+    "Prince",
+    "Jester",
+    "Squire",
+    "Knight",
+    "Alchemist",
+    "Warlock",
+    "Bard",
+    "Peasant",
+    "Monk",
+    "Baron",
+
+    // Animals & Chaotic Energy
+    "Pangolin",
+    "Capybara",
+    "Goblin",
+    "Gremlin",
+    "Raccoon",
+    "Platypus",
+    "Turnip",
+    "Menace",
+    "Tryhard",
 ];
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-export const generateUsername = () => `${pick(WORDS)} ${pick(NOUNS)}`;
+export const generateUsername = () => {
+    const noun = pick(NOUNS);
+    // "Clearly A Oracle" -> "Clearly An Oracle"
+    const prefix = pick(WORDS).replace(/ A$/, /^[AEIOU]/i.test(noun) ? " An" : " A");
+    return `${prefix} ${noun}`;
+};
 
 export const generateUsernameExcept = (taken) => {
     let name = generateUsername();

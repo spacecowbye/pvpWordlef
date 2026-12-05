@@ -69,7 +69,7 @@ Notes:
 
 1. **Home (`public/index.html`).** Clicking Play emits `matchmaking:anon:join`. The server stores the player in a Redis sorted set, scored by timestamp.
 2. **Matchmaking (`src/services/matchmakingService.js`).** Runs every 2.1 seconds, pairs the two oldest queued players, creates a room, and tells both clients to go to `/duel/<room_id>`.
-3. **Duel room (`/duel/:room_id`).** The page emits `duel:anon:joinRoom`. Each player has a random sarcastic name such as "Vowelless Pangolin" (`src/utils/usernameUtils.js`). The server sends both names (`duel:anon:PLAYER_NAMES`), shown on cards either side of the board with one pip per guess used. The first player waits. When the second joins, the server emits `duel:anon:ROOM_READY` and starts a game with a random answer.
+3. **Duel room (`/duel/:room_id`).** The page emits `duel:anon:joinRoom`. Each player has a random sarcastic name such as "Discount Shakespeare" (`src/utils/usernameUtils.js`). The server sends both names (`duel:anon:PLAYER_NAMES`), shown on cards either side of the board; the arrows beside the board show which row each player is on. The first player waits. When the second joins, the server emits `duel:anon:ROOM_READY` and starts a game with a random answer.
 4. **Guessing.** The client emits `duel:anon:SUBMIT_GUESS`. The server checks the word against the allowed list (rejecting it with `duel:anon:invalidGuess`), evaluates it and sends:
    - the guessing player the letters and statuses (`duel:anon:guess_result`)
    - the opponent only the statuses and the row number (`duel:anon:opp_guess_result`)

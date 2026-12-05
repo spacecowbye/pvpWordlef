@@ -7,7 +7,7 @@ export class AnonymousPlayer {
      * Creates an instance of AnonymousUser.
      * @constructor
      * @param {string} user_id
-     * @param {string} username  random display name, e.g. "Vowelless Pangolin"
+     * @param {string} username  random display name, e.g. "Discount Shakespeare"
      */
 
     // we don't need a socket object here, if we have a mapping of user_id to socket_object done in user service
