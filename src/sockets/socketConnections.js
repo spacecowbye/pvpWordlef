@@ -67,7 +67,8 @@ export const registerSocketHandlers = (io) => {
             const socketPlayer = userService.userIdToSocketMap.get(user_id);
             if(!socketPlayer) continue;
             const outcome = winner_user_id === null ? "draw" : (winner_user_id === user_id ? "win" : "lose");
-            socketPlayer.emit(`duel:anon:game_over`, { outcome, reason, answer });
+            const opponent_name = roomManager.getPlayerNames(payload.room_id, user_id)?.opponent ?? "Opponent";
+            socketPlayer.emit(`duel:anon:game_over`, { outcome, reason, answer, opponent_name });
         }
     });
 
@@ -111,11 +112,18 @@ export const registerSocketHandlers = (io) => {
             }
 
             //todo verify room and user before passing them on.
-            const { msg } = roomManager.handleJoinRoom(verified_room_id,verified_user_id, socket);
+            const joinResult = roomManager.handleJoinRoom(verified_room_id,verified_user_id, socket);
+            const { msg } = joinResult;
 
             // seated players get both display names for the side panels
-            if(msg === "READY_PLAYER_ONE" || msg === "READY_PLAYER_TWO"){
+            if(msg === "READY_PLAYER_ONE" || msg === "READY_PLAYER_TWO" || msg === "GAME_OVER"){
                 socket.emit(`duel:anon:PLAYER_NAMES`, roomManager.getPlayerNames(verified_room_id, verified_user_id));
+            }
+
+            // remember which seat this socket holds, so a disconnect can forfeit it
+            if(msg === "READY_PLAYER_ONE" || msg === "READY_PLAYER_TWO"){
+                socket.data.user_id = verified_user_id;
+                socket.data.room_id = verified_room_id;
             }
 
             switch(msg){
@@ -139,6 +147,12 @@ export const registerSocketHandlers = (io) => {
                 case "ALREADY_JOINED":
                     logger.warn(`Rejected a second join for ${user_id} in room ${room_id}`);
                     socket.emit(`duel:anon:ALREADY_JOINED`);
+                    return;
+                case "GAME_OVER":
+                    socket.emit(`duel:anon:game_over`, {
+                        ...joinResult.result,
+                        opponent_name : roomManager.getPlayerNames(verified_room_id, verified_user_id)?.opponent ?? "Opponent",
+                    });
                     return;
                 case "ROOM_IS_FULL":
                     socket.emit(`duel:anon:IMPROPER_CONDUCT_LAD`);
@@ -177,6 +191,11 @@ export const registerSocketHandlers = (io) => {
             // #TODO 
             // if a queued socket is disconnected then remove it from the matchmaking queuue, remove it from socket mapping
             logger.info(`Socket ${socket.id} has disconnected. Reason: ${reason}`);
+            // a seated duel player leaving an unfinished game forfeits it
+            const { user_id, room_id } = socket.data;
+            if(user_id && room_id){
+                roomManager.handlePlayerDisconnect(room_id, user_id);
+            }
         })
     })
 }

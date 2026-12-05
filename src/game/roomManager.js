@@ -141,6 +141,22 @@ class RoomManager{
         gameManager.processEvent(room_id,user_id,attemptedGuess);
         return;        
     }
+    // A seated player's duel socket dropped. A running game ends as a forfeit (stored on
+    // the Game). Before the game starts there is no Game yet, so the room is marked and
+    // the opponent is told they won as soon as they arrive (see handleJoinRoom).
+    handlePlayerDisconnect(room_id, user_id){
+        const room = this.roomIdToRoomMapping.get(room_id);
+        if(!room || room.abandoned_by){
+            return;
+        }
+        if(gameManager.roomIdToGameStateMap.has(room_id)){
+            gameManager.endGameByAbandon(room_id, user_id); // no-op if already finished
+            return;
+        }
+        room.abandoned_by = user_id;
+        logger.info(`${user_id} abandoned room ${room_id} before it started`);
+    }
+
     handleJoinRoom(room_id , user_id, socket){
         // does room exist
         const room = this.roomIdToRoomMapping.get(room_id);
@@ -148,6 +164,25 @@ class RoomManager{
         if(!room){
                 logger.warn(`No Room object found for ${room_id}`);
                 return { msg : "NO_SUCH_ROOM_ON_SERVER"} ; 
+        }
+
+        // The game is already over (solved, draw or forfeit): send the stored result
+        // instead of seating the player again, e.g. a tab that reconnected
+        const result = gameManager.getResultFor(room_id, user_id);
+        if(result){
+            return { msg : "GAME_OVER", result };
+        }
+        // Someone ran away before the game started: the arriving opponent wins,
+        // and the runaway (reconnecting) is told they lost. There is no answer yet.
+        if(room.abandoned_by){
+            return {
+                msg : "GAME_OVER",
+                result : {
+                    outcome : room.abandoned_by === user_id ? "lose" : "win",
+                    reason : "abandoned",
+                    answer : null,
+                },
+            };
         }
         const verified_room_id = room.room_id ; 
         const verifiedAnonymousUser = userService.verifyUser(user_id);

@@ -719,12 +719,29 @@ const LOSE_LINES = [
   'Plenty of letters. Just not the right ones.',
 ];
 
+// Opponent left mid-game: you win by forfeit. NAME is the runaway.
+const ABANDON_WIN_LINES = [
+  'NAME ran away.',
+  'NAME lost their words.',
+  'NAME rage-quit. Their keyboard is safe now.',
+  'NAME left to "find a dictionary". They are not coming back.',
+  'NAME saw your guesses and panicked.',
+  'NAME has left the building. Victory by forfeit.',
+  'NAME ran out of vowels and courage.',
+];
+
+// Shown to the runaway if their tab reconnects to the room
+const ABANDON_LOSE_LINES = [
+  'You ran away. NAME takes the win.',
+  'You lost your words, and the match. NAME says thanks.',
+];
+
 function pickLine(lines) {
   return lines[Math.floor(Math.random() * lines.length)];
 }
 
 // Final result from the server, shown after the last reveal has finished
-function showGameOver({ outcome, reason, answer }) {
+function showGameOver({ outcome, reason, answer, opponent_name }) {
   gameOver = true;
   waitingForServer = false;
   tabPresence.setBusy(false); // finished tab must not block Play in other tabs
@@ -735,13 +752,18 @@ function showGameOver({ outcome, reason, answer }) {
     lose: { title: 'You lost', message: pickLine(LOSE_LINES) },
     draw: { title: 'Draw',     message: 'Nobody solved it.' },
   };
+  if (reason === 'abandoned') {
+    const name = opponent_name || 'Your opponent';
+    results.win.message  = pickLine(ABANDON_WIN_LINES).replace('NAME', name);
+    results.lose.message = pickLine(ABANDON_LOSE_LINES).replace('NAME', name);
+  }
   const tone = results[outcome] ? outcome : 'draw';
   const result = results[tone];
   setStatus(result.title);
 
   return showGameModal({
     tone,
-    eyebrow: 'Match over',
+    eyebrow: reason !== 'abandoned' ? 'Match over' : (tone === 'win' ? 'Win by forfeit' : 'Forfeit'),
     title: result.title,
     answer,
     message: result.message,

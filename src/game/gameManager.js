@@ -28,7 +28,7 @@ class GameManager{
         //cleaned_guess is verified to be real and lowercased and trimmed.
         try{
             const gameState = this.roomIdToGameStateMap.get(room_id);
-            if(!gameState || gameState.room_status === "FINISHED"){
+            if(!gameState || gameState.room_status === gameState.possbile_status.FINISHED){
                 return new Error("No such Game on server");
             }
         
@@ -88,18 +88,51 @@ class GameManager{
             return;
         }
 
-        gameState.room_status = "FINISHED";
-        const winner_user_id = solved ? user_id : null;
-        const reason = solved ? "solved" : "out_of_attempts";
-        logger.info(`Room ${room_id} finished: ${reason}, winner ${winner_user_id ?? "none"}`);
+        this.finishGame(gameState, solved ? user_id : null, solved ? "solved" : "out_of_attempts");
+    }
+
+    // The only place a game ends: stores the result on the Game, then tells both players.
+    finishGame(gameState, winner_user_id, reason){
+        gameState.room_status = gameState.possbile_status.FINISHED;
+        gameState.winner_user_id = winner_user_id;
+        gameState.end_reason = reason;
+        logger.info(`Room ${gameState.room_id} finished: ${reason}, winner ${winner_user_id ?? "none"}`);
 
         gameManagerEvents.emit(`duel:anon:game_over`, {
-            room_id,
+            room_id : gameState.room_id,
             winner_user_id,
             reason,
             answer : gameState.WORDLE_ANSWER,
             player_user_ids : gameState.players.map(p => p.user_id)
         });
+    }
+
+    // Stored result of a finished game, from one player's point of view, or null if
+    // there is no finished game for this room.
+    getResultFor(room_id, user_id){
+        const gameState = this.roomIdToGameStateMap.get(room_id);
+        if(!gameState || gameState.room_status !== gameState.possbile_status.FINISHED){
+            return null;
+        }
+        const winner = gameState.winner_user_id;
+        return {
+            outcome : winner === null ? "draw" : (winner === user_id ? "win" : "lose"),
+            reason : gameState.end_reason,
+            answer : gameState.WORDLE_ANSWER,
+        };
+    }
+
+    // A player left mid-game: the other player wins by forfeit.
+    // Returns false if there is no running game to end.
+    endGameByAbandon(room_id, quitter_user_id){
+        const gameState = this.roomIdToGameStateMap.get(room_id);
+        if(!gameState || gameState.room_status === gameState.possbile_status.FINISHED){
+            return false;
+        }
+        const opponent = gameState.players.find(p => p.user_id !== quitter_user_id);
+        logger.info(`${quitter_user_id} abandoned room ${room_id} mid-game`);
+        this.finishGame(gameState, opponent ? opponent.user_id : null, "abandoned");
+        return true;
     }
 
     //input is room object

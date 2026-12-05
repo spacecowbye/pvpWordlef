@@ -24,6 +24,9 @@ export class Game{
             FINISHED : "FINISHED"
         }
         this.room_status = this.possbile_status.UNFINISHED ; 
+        // Set together with room_status = FINISHED, by gameManager.finishGame
+        this.winner_user_id = null; // null on a draw
+        this.end_reason = null;     // "solved" | "out_of_attempts" | "abandoned"
         this.room_id = Room.room_id;
         this.players = Room.players;
         this.WORDLE_ANSWER = getRandomWordforWordle();

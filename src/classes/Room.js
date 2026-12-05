@@ -6,5 +6,6 @@ export class Room {
         this.size = 0;
         this.players = []; // Stores active user_ids who called joinRoom
         this.room_id = room_id;
+        this.abandoned_by = null; // user_id of a player who left before the game started (no Game yet)
     }
 }
