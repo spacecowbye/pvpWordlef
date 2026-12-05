@@ -1,5 +1,6 @@
 import ANSWER_WORD_LIST from "./wordList.js";
 import { Logger } from "./logger.js";
+import { readFileSync } from "node:fs";
 
 
 const filename = import.meta.url;
@@ -30,9 +31,10 @@ export const isGuessValid = (attemptedGuess) => {
 
 }
 
-async function loadWords() {
-    const resp = await fetch("https://gist.githubusercontent.com/cfreshman/8b92bc418b43096094cf5d1b0eea8f84/raw/2519c8c22e3274b7a665fe11ab233a96416defc2/nyt-wordle-allowed-guesses-2026-03-06.txt");
-    const data = await resp.text();
+// Allowed guesses, one per line, kept in memory. Includes every answer word.
+// Only the server checks guesses: an invalid word comes back as duel:anon:invalidGuess.
+function loadWords() {
+    const data = readFileSync(new URL("./allowedWords.txt", import.meta.url), "utf8");
     const ALLOWED_GUESSES = data.split("\n");
     ALLOWED_GUESSES.forEach((val) => {
         const trimmed_val = val.trim().toLowerCase();
@@ -93,4 +95,5 @@ export const evaluateGuessAgainstAnswer = (cleaned_guess,WORDLE_ANSWER) => {
     return [guessResult,oppGuessResult];
 }
 
-await loadWords();
+loadWords();
+logger.info(`Loaded ${allowedWordsSet.size} allowed guesses`);

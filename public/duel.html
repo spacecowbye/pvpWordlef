@@ -521,7 +521,6 @@
 <script src="/tabPresence.js"></script>
 <script src="/duelDynamicUi.js"></script>
 <script src="/duelSocketEvents.js"></script>
-<script src="/wordleUtils.js"></script>
 <script>
 
 let currentRow  = 0;
@@ -617,7 +616,6 @@ function shakeCurrentRow() {
 function submitGuess() {
   if (gameOver) return;
   if (currentGuess.length !== 5) { setStatus('Not enough letters.'); shakeCurrentRow(); return; }
-  if (!isValidWordleWord(currentGuess)) { shakeCurrentRow(); showInvalidGuessToast(); return; }
   lastSubmittedGuess = currentGuess;
   submitGuessToServer(currentGuess);
   currentGuess="";
