@@ -13,7 +13,6 @@ dotenv.config();
 logger.info("Loading in Environment variables from config");
 export const config = {
     NODE_ENV : process.env.NODE_ENV,
-    PORT : process.env.PORT,
     // e.g. redis://redis:6379 in Docker; unset means localhost:6379
     REDIS_URL : process.env.REDIS_URL
 }

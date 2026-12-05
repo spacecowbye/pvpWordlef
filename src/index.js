@@ -1,6 +1,5 @@
 import express from "express"
 import { Logger } from "./utils/logger.js";
-import { config } from "./config/config.js";
 import { createServer } from "node:http"
 import { Server } from "socket.io";
 import { registerSocketHandlers } from "./sockets/socketConnections.js";
@@ -21,7 +20,7 @@ const io = new Server(server,
   }
 );
 
-const PORT = config.PORT;
+const PORT = 7001;
 
 app.use(gameRouter);
 app.use(express.static("public"));

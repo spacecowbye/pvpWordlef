@@ -20,20 +20,20 @@ Real-time head-to-head Wordle. Two anonymous players are matched from the home p
 2. Start Redis on the default address, `localhost:6379`. `ioredis` connects there with no config, and the server exits if it can't write to the queue.
 3. Create a `.env` file in the project root with:
    ```
-   PORT=3000
    NODE_ENV=development
    ```
+   The server always listens on port 7001 (hard-coded in `src/index.js`).
    The allowed-word list is fetched from a hard-coded GitHub gist in `src/utils/gameUtils.js` and `public/wordleUtils.js`.
 4. Run the server:
    ```bash
    npm start        # node src/index.js
    npm run dev      # nodemon, restarts on change
    ```
-   Then open `http://localhost:<PORT>/`.
+   Then open `http://localhost:7001/`.
 
 ## Deploy (Docker Compose + nginx)
 
-The stack is three containers: **nginx** on port 80, the Node **app**, and **redis**. nginx proxies everything to the app, including Socket.IO WebSockets. All images are multi-arch, so it builds natively on a Raspberry Pi (64-bit OS).
+The stack is three containers: **nginx** published on host port 7001, the Node **app**, and **redis**. nginx proxies everything to the app, including Socket.IO WebSockets. All images are multi-arch, so it builds natively on a Raspberry Pi (64-bit OS).
 
 On the Pi:
 
@@ -53,7 +53,7 @@ git clone <your repo> pvpWordle && cd pvpWordle
 | `./deploy.sh down` | stop and remove the containers |
 | `./stop.sh` | stop and remove the containers (`--image` also deletes the app image) |
 
-**Port 80 already in use** (for example by another web app on the Pi): pick another port once with `echo "HTTP_PORT=8080" >> .env`, then run `./deploy.sh`. The game is then at `http://<pi-ip>:8080`. The script checks the port before starting anything and tells you if it's taken.
+The port is fixed: the app listens on 7001 inside Docker, and nginx is published as `7001:80` on the host. The public domain reaches it through Cloudflare Tunnel (`cloudflared` on the Pi), whose public hostname points at `http://localhost:7001` in the Cloudflare dashboard.
 
 Containers restart on their own after a reboot (`restart: unless-stopped`).
 
@@ -62,7 +62,7 @@ Files: `Dockerfile`, `docker-compose.yml`, `deploy/nginx/default.conf`, `deploy.
 Notes:
 - Run **one** app container only. Rooms and games live in that process's memory.
 - Redeploying restarts the app, which ends any games in progress.
-- HTTP only for now. For HTTPS, put Cloudflare Tunnel or certbot in front, or add a TLS server block to the nginx config.
+- HTTPS is handled by Cloudflare; nginx and the app speak plain HTTP.
 - Locally, the app reads `REDIS_URL` (default `localhost:6379`). Compose sets it to `redis://redis:6379`.
 
 ## How a match works
