@@ -51,6 +51,7 @@ git clone <your repo> pvpWordle && cd pvpWordle
 | `./deploy.sh status` | container status and health |
 | `./deploy.sh logs` | follow the app logs |
 | `./deploy.sh down` | stop and remove the containers |
+| `./stop.sh` | stop and remove the containers (`--image` also deletes the app image) |
 
 **Port 80 already in use** (for example by another web app on the Pi): pick another port once with `echo "HTTP_PORT=8080" >> .env`, then run `./deploy.sh`. The game is then at `http://<pi-ip>:8080`. The script checks the port before starting anything and tells you if it's taken.
 

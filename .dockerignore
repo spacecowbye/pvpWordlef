@@ -11,6 +11,7 @@ docker-compose.yml
 Dockerfile
 .dockerignore
 deploy.sh
+stop.sh
 *.md
 commands.txt
 data.json
