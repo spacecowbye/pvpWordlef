@@ -3,7 +3,7 @@ import { addToAnonMatchmakingQueue } from "../services/matchmakingService.js";
 import  userService  from "../services/userService.js";
 import { matchmakingEvents } from "../services/matchmakingService.js";
 import roomManager from "../game/roomManager.js";
-import { gameManagerEvents } from "../game/gameManager.js";
+import gameManager, { gameManagerEvents } from "../game/gameManager.js";
 
 
 // TODO -> flow should be event recieved here, triggers and event to go to roomManager.js api
@@ -12,6 +12,15 @@ import { gameManagerEvents } from "../game/gameManager.js";
 const filepath = import.meta.url;
 const logger = new Logger(filepath);
 
+
+// Tell this player if their opponent is currently away (dropped, timer running)
+const emitIfOpponentAway = (socket, room_id, user_id) => {
+    const away = roomManager.getAwayOpponent(room_id, user_id);
+    if(away){
+        const name = roomManager.getPlayerNames(room_id, user_id)?.opponent ?? "Your opponent";
+        socket.emit(`duel:anon:OPP_AWAY`, { name, remaining_ms : away.remaining_ms });
+    }
+};
 
 export const registerSocketHandlers = (io) => {
     //socket middleware handling
@@ -116,12 +125,12 @@ export const registerSocketHandlers = (io) => {
             const { msg } = joinResult;
 
             // seated players get both display names for the side panels
-            if(msg === "READY_PLAYER_ONE" || msg === "READY_PLAYER_TWO" || msg === "GAME_OVER"){
+            if(msg === "READY_PLAYER_ONE" || msg === "READY_PLAYER_TWO" || msg === "GAME_OVER" || msg === "RESUMED"){
                 socket.emit(`duel:anon:PLAYER_NAMES`, roomManager.getPlayerNames(verified_room_id, verified_user_id));
             }
 
-            // remember which seat this socket holds, so a disconnect can forfeit it
-            if(msg === "READY_PLAYER_ONE" || msg === "READY_PLAYER_TWO"){
+            // remember which seat this socket holds, so a disconnect can start the forfeit timer
+            if(msg === "READY_PLAYER_ONE" || msg === "READY_PLAYER_TWO" || msg === "RESUMED"){
                 socket.data.user_id = verified_user_id;
                 socket.data.room_id = verified_room_id;
             }
@@ -138,7 +147,21 @@ export const registerSocketHandlers = (io) => {
                 case "READY_PLAYER_TWO":
                     io.to(room_id).emit(`duel:anon:BEGIN_GAME`);
                     socket.emit(`duel:anon:ROOM_READY`);
+                    // player one dropped while waiting and their timer is still running
+                    emitIfOpponentAway(socket, verified_room_id, verified_user_id);
                     return;
+                case "RESUMED": {
+                    const snapshot = gameManager.getSnapshotFor(verified_room_id, verified_user_id);
+                    if(!snapshot){
+                        // still waiting for the opponent to arrive
+                        socket.emit(`duel:anon:READY_PLAYER_ONE`);
+                        return;
+                    }
+                    socket.emit(`duel:anon:RESUME`, snapshot);
+                    socket.to(verified_room_id).emit(`duel:anon:OPP_BACK`, { name : snapshot.you.name });
+                    emitIfOpponentAway(socket, verified_room_id, verified_user_id);
+                    return;
+                }
                 case "USER_NOT_EXPECTED":
                     logger.error(`This should not have happened`);
                     logger.error(`How do we have a user verified by the mathchmaking service but unknow here`);
@@ -191,10 +214,19 @@ export const registerSocketHandlers = (io) => {
             // #TODO 
             // if a queued socket is disconnected then remove it from the matchmaking queuue, remove it from socket mapping
             logger.info(`Socket ${socket.id} has disconnected. Reason: ${reason}`);
-            // a seated duel player leaving an unfinished game forfeits it
+            // a seated duel player leaving an unfinished game gets ABANDON_GRACE_MS to come back
             const { user_id, room_id } = socket.data;
-            if(user_id && room_id){
-                roomManager.handlePlayerDisconnect(room_id, user_id);
+            if(!user_id || !room_id){
+                return;
+            }
+            // an old socket closing after the player already came back on a new one
+            if(userService.userIdToSocketMap.get(user_id) !== socket){
+                return;
+            }
+            const away = roomManager.handlePlayerDisconnect(room_id, user_id);
+            if(away){
+                const name = roomManager.getPlayerNames(room_id, user_id)?.you ?? "Your opponent";
+                socket.to(room_id).emit(`duel:anon:OPP_AWAY`, { name, remaining_ms : away.grace_ms });
             }
         })
     })

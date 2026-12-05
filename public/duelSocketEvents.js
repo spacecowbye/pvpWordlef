@@ -25,7 +25,8 @@ socket.on("connect", () => {
   };
   console.log(`Connected to server with socket_id : ${socket.id}`);
   socket.emit("duel:anon:joinRoom", payload);
-  
+  // joinRoom goes out first, so the server answers it (RESUME) before any later guess
+  window.dispatchEvent(new CustomEvent(`duel:self:connected`));
 });
 
 // 2. Handle missing room error
@@ -83,6 +84,22 @@ socket.on(`duel:anon:invalidGuess`,( payload )=> {
 });
 socket.on(`duel:anon:UNEXPECED_BEHAVIOIR`,( payload )=> {
   window.dispatchEvent(new CustomEvent(`duel:anon:UNEXPECED_BEHAVIOIR`, { detail : payload }));
+});
+// Came back to a running game (reload, reopened tab, reconnect): full board state
+socket.on(`duel:anon:RESUME`,( payload )=> {
+  window.dispatchEvent(new CustomEvent(`duel:anon:RESUME`, { detail : payload }));
+});
+// Opponent's socket dropped: they have remaining_ms to come back before they forfeit
+socket.on(`duel:anon:OPP_AWAY`,( payload )=> {
+  window.dispatchEvent(new CustomEvent(`duel:anon:OPP_AWAY`, { detail : payload }));
+});
+socket.on(`duel:anon:OPP_BACK`,( payload )=> {
+  window.dispatchEvent(new CustomEvent(`duel:anon:OPP_BACK`, { detail : payload }));
+});
+// Our own connection dropped. Socket.IO reconnects by itself and the "connect"
+// handler above sends joinRoom again with the same user_id, which resumes the game.
+socket.on("disconnect", () => {
+  window.dispatchEvent(new CustomEvent(`duel:self:disconnected`));
 });
 socket.on(`duel:anon:opp_guess_result`,( payload )=> {
   let opponentGuessEvent = new CustomEvent(`duel:anon:opp_guess_result`, { detail : payload })

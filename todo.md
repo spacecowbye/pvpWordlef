@@ -27,6 +27,6 @@
 2. Implement home screen similar to vibe-coded pvp wordle
 3. Changing url on client should give no such room instead gives room is full?
 4. Game start animation and game over animation
-5. [x] If one person abandons the game, the other wins by forfeit. Still open: reconnection to an active duel (any duel socket drop forfeits right away)
+5. [x] If one person abandons the game, the other wins by forfeit after a 20s grace period; coming back within it (same `user_id`) resumes the game
 6. Registering users
-7. Reconnect is not supported for now: a dropped duel socket that rejoins is rejected as "already open in another tab"
+7. [x] Reconnect: a dropped duel socket that rejoins within 20s gets the board back (`duel:anon:RESUME`). A second tab while the first is still connected is still rejected

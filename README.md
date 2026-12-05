@@ -2,7 +2,7 @@
 
 Real-time head-to-head Wordle. Two anonymous players are matched from the home page, land in a duel room at `/duel/:room_id`, and race to solve the same hidden word. Each player sees the opponent's progress as colours only, never the opponent's letters.
 
-**Status:** work in progress. Duels run end to end (matchmaking, joining, guessing, animations). A game ends when someone solves the word (the first solver wins), both players run out of attempts (a draw), or a player's duel tab disconnects before the end (the other player wins by forfeit). Not yet done: match timer, reconnecting to a running game. See `todo.md` and `notes_to_self/plans.md`.
+**Status:** work in progress. Duels run end to end (matchmaking, joining, guessing, animations). A game ends when someone solves the word (the first solver wins), both players run out of attempts (a draw), or a player's duel tab disconnects and doesn't come back within 20 seconds (the other player wins by forfeit). Reloading or reopening the duel link within those 20 seconds resumes the game. Not yet done: match timer. See `todo.md` and `notes_to_self/plans.md`.
 
 ## Stack
 

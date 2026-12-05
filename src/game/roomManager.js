@@ -8,6 +8,9 @@ import { generateUsernameExcept } from "../utils/usernameUtils.js";
 const filename = import.meta.url;
 const logger = new Logger(filename);
 
+// How long a player whose duel socket dropped has to come back before they forfeit
+export const ABANDON_GRACE_MS = 20_000;
+
 class RoomManager{
     constructor(){
         // A set of room Ids,a set of strings not a set of rooms
@@ -141,20 +144,58 @@ class RoomManager{
         gameManager.processEvent(room_id,user_id,attemptedGuess);
         return;        
     }
-    // A seated player's duel socket dropped. A running game ends as a forfeit (stored on
-    // the Game). Before the game starts there is no Game yet, so the room is marked and
-    // the opponent is told they won as soon as they arrive (see handleJoinRoom).
+    // A seated player's duel socket dropped. They get ABANDON_GRACE_MS to rejoin with the
+    // same user_id (handleJoinRoom cancels the timer). Returns { grace_ms } if a timer was
+    // started, so the caller can tell the opponent, or null if there is nothing to hold.
     handlePlayerDisconnect(room_id, user_id){
         const room = this.roomIdToRoomMapping.get(room_id);
         if(!room || room.abandoned_by){
+            return null;
+        }
+        const game = gameManager.roomIdToGameStateMap.get(room_id);
+        if(game && game.room_status === game.possbile_status.FINISHED){
+            return null; // normal leave after the result
+        }
+        const player = room.players.find(p => p.user_id === user_id);
+        if(!player){
+            return null;
+        }
+        player.connected = false;
+        clearTimeout(player.abandonTimer);
+        player.abandonDeadline = Date.now() + ABANDON_GRACE_MS;
+        player.abandonTimer = setTimeout(() => this.abandonAfterGrace(room_id, user_id), ABANDON_GRACE_MS);
+        logger.info(`${user_id} dropped from room ${room_id}, ${ABANDON_GRACE_MS / 1000}s to come back`);
+        return { grace_ms : ABANDON_GRACE_MS };
+    }
+
+    // The grace period ran out. A running game ends as a forfeit (stored on the Game).
+    // Before the game starts there is no Game yet, so the room is marked and the
+    // opponent is told they won as soon as they arrive (see handleJoinRoom).
+    abandonAfterGrace(room_id, user_id){
+        const room = this.roomIdToRoomMapping.get(room_id);
+        const player = room?.players.find(p => p.user_id === user_id);
+        if(!room || !player || player.connected){
             return;
         }
+        player.abandonTimer = null;
+        player.abandonDeadline = null;
         if(gameManager.roomIdToGameStateMap.has(room_id)){
             gameManager.endGameByAbandon(room_id, user_id); // no-op if already finished
             return;
         }
         room.abandoned_by = user_id;
         logger.info(`${user_id} abandoned room ${room_id} before it started`);
+    }
+
+    // The opponent of user_id, if they are seated and currently away:
+    // { user_id, remaining_ms }, else null
+    getAwayOpponent(room_id, user_id){
+        const room = this.roomIdToRoomMapping.get(room_id);
+        const opponent = room?.players.find(p => p.user_id !== user_id);
+        if(!opponent || opponent.connected || !opponent.abandonDeadline){
+            return null;
+        }
+        return { user_id : opponent.user_id, remaining_ms : Math.max(0, opponent.abandonDeadline - Date.now()) };
     }
 
     handleJoinRoom(room_id , user_id, socket){
@@ -191,11 +232,24 @@ class RoomManager{
             //#TODO handle this return
         }
 
-        // Same player already seated here (e.g. a second tab). Reject before the
-        // socket map is touched, so the first tab keeps its connection.
-        if(this.isPlayerInRoom(verified_room_id, user_id)){
-            logger.warn(`${user_id} is already in room ${verified_room_id}, rejecting second join`);
-            return { msg : "ALREADY_JOINED" };
+        const seated = room.players.find(player => player.user_id === user_id);
+        if(seated){
+            // Same player, socket still live: a second tab. Reject before the socket map
+            // is touched, so the first tab keeps its connection.
+            if(seated.connected){
+                logger.warn(`${user_id} is already in room ${verified_room_id}, rejecting second join`);
+                return { msg : "ALREADY_JOINED" };
+            }
+            // Came back within the grace period (reload, closed tab, network blip):
+            // cancel the forfeit and give them the seat back on this socket
+            clearTimeout(seated.abandonTimer);
+            seated.abandonTimer = null;
+            seated.abandonDeadline = null;
+            seated.connected = true;
+            userService.userIdToSocketMap.set(user_id, socket);
+            socket.join(verified_room_id);
+            logger.info(`${user_id} came back to room ${verified_room_id}`);
+            return { msg : "RESUMED" };
         }
 
         const mappedRoom = roomManager.userIdToRoomMapping.get(user_id);

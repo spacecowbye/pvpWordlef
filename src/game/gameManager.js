@@ -122,6 +122,47 @@ class GameManager{
         };
     }
 
+    // The whole game from one player's point of view, so a client can draw the board in
+    // one go (no animations) after a reload or reconnect. Rebuilt from the stored guesses,
+    // so it also covers results that were sent while the player's socket was down.
+    // Returns null if the room has no game or this player isn't in it.
+    //
+    // {
+    //   room_id, status : "UNFINISHED" | "FINISHED",
+    //   you      : { name, attemptCount, rows : [[{ letter, status } x5], ...] },
+    //   opponent : { name, attemptCount },  // their colours are a one-off animation; only
+    //                                       // the count (arrow + pips) stays on screen
+    //   result   : null | { outcome, reason, answer }                       // answer only once finished
+    // }
+    getSnapshotFor(room_id, user_id){
+        const gameState = this.roomIdToGameStateMap.get(room_id);
+        if(!gameState){
+            return null;
+        }
+        const player = gameState.players.find(p => p.user_id === user_id);
+        const opponent = gameState.players.find(p => p.user_id !== user_id);
+        if(!player || !opponent){
+            return null;
+        }
+
+
+        return {
+            room_id,
+            status : gameState.room_status,
+            you : {
+                name : player.username,
+                attemptCount : player.attempts.length,
+                // evaluateGuessAgainstAnswer returns [letters + statuses, statuses only]
+                rows : player.attempts.map(guess => evaluateGuessAgainstAnswer(guess, gameState.WORDLE_ANSWER)[0]),
+            },
+            opponent : {
+                name : opponent.username,
+                attemptCount : opponent.attempts.length,
+            },
+            result : this.getResultFor(room_id, user_id),
+        };
+    }
+
     // A player left mid-game: the other player wins by forfeit.
     // Returns false if there is no running game to end.
     endGameByAbandon(room_id, quitter_user_id){

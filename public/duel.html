@@ -532,6 +532,7 @@ let lastSubmittedGuess = '';
 let outOfAttempts = false; // we've used all 6 rows, still waiting on the opponent
 let gameOver     = false;
 let gameStarted  = true; 
+let connectionLost = false; // our socket dropped; input waits for RESUME
 
 let keyState = new Map();
 
@@ -659,7 +660,7 @@ async function onGuessResult(arrayOfLettersAndStatus){
 }
 
 function handleKey(key) {
-  if (gameOver || outOfAttempts || !gameStarted || modalOpen || isAnimating()) return;
+  if (gameOver || outOfAttempts || !gameStarted || connectionLost || modalOpen || isAnimating()) return;
   let k = key.toUpperCase();
   if (k === 'ENTER')     { submitGuess(); return; }
   if (k === 'BACKSPACE') { deleteLetter(); return; }
@@ -817,6 +818,84 @@ window.addEventListener('duel:anon:UNEXPECED_BEHAVIOIR', () => {
 window.addEventListener(`duel:anon:guess_result`,( payload ) => {
   let guessResultData = payload.detail;
   onGuessResult(guessResultData);
+});
+
+// ---------- Resume ----------
+// Wipe the board and keyboard back to a fresh game, with no animation
+function resetBoard() {
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 5; c++) {
+      let tile = getTile(r, c);
+      tile.classList.remove('has-letter', 'flipping', 'revealed', 'correct', 'present', 'absent', 'shake');
+      tile.querySelector('.tile-face').textContent = '';
+      tile.querySelector('.tile-back').textContent = '';
+      tile.querySelectorAll('.opp-overlay').forEach(o => o.remove());
+    }
+  }
+  keyState.clear();
+  document.querySelectorAll('[data-key]').forEach(k => k.classList.remove('correct', 'present', 'absent'));
+}
+
+// A guessed row in its final state, without the flip
+function paintRevealedRow(row, letters) {
+  for (let c = 0; c < 5; c++) {
+    let tile = getTile(row, c);
+    tile.querySelector('.tile-back').textContent = letters[c].letter.toUpperCase();
+    tile.classList.add('revealed', letters[c].status);
+  }
+}
+
+// Draw the whole game from the server's snapshot in one go (see gameManager.getSnapshotFor)
+function restoreFromSnapshot({ you, opponent }) {
+  resetBoard();
+  you.rows.forEach((letters, row) => {
+    paintRevealedRow(row, letters);
+    updateKeyboard(letters.map(l => l.letter).join(''), letters.map(l => l.status));
+  });
+
+  currentRow = you.rows.length;
+  currentGuess = '';
+  lastSubmittedGuess = '';
+  waitingForServer = false;
+  outOfAttempts = currentRow >= 6;
+  setPips('you-pips', currentRow);
+
+  opponentCurrentRow = opponent.attemptCount;
+  setPips('opp-pips', opponent.attemptCount);
+
+  setName('you-name', you.name);
+  setName('opp-name', opponent.name);
+  syncAllArrows();
+  setStatus(outOfAttempts ? 'Out of attempts. Waiting for your opponent...' : `Attempt ${currentRow + 1} of 6`);
+}
+
+window.addEventListener('duel:anon:RESUME', (e) => {
+  // queued so it lands after any animation that was mid-way when the socket dropped
+  queueAnimation(async () => {
+    restoreFromSnapshot(e.detail);
+    showToast('Back in the game', 1500);
+  });
+});
+
+window.addEventListener('duel:self:disconnected', () => {
+  if (gameOver) return;
+  // a guess typed now would be buffered and sent after the snapshot, so block input
+  connectionLost = true;
+  setStatus('Connection lost. Reconnecting...');
+});
+
+window.addEventListener('duel:self:connected', () => {
+  connectionLost = false;
+});
+
+window.addEventListener('duel:anon:OPP_AWAY', (e) => {
+  const { name, remaining_ms } = e.detail || {};
+  const seconds = Math.ceil((remaining_ms || 0) / 1000);
+  showToast(`${name || 'Your opponent'} lost their connection. ${seconds}s to come back or they forfeit.`, 4000);
+});
+
+window.addEventListener('duel:anon:OPP_BACK', (e) => {
+  showToast(`${e.detail?.name || 'Your opponent'} is back.`, 2000);
 });
 
 window.addEventListener(`duel:anon:opp_guess_result`,(payload) => {
