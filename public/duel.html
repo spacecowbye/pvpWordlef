@@ -869,16 +869,6 @@ window.addEventListener('duel:self:connected', () => {
   connectionLost = false;
 });
 
-window.addEventListener('duel:anon:OPP_AWAY', (e) => {
-  const { name, remaining_ms } = e.detail || {};
-  const seconds = Math.ceil((remaining_ms || 0) / 1000);
-  showToast(`${name || 'Your opponent'} lost their connection. ${seconds}s to come back or they forfeit.`, 4000);
-});
-
-window.addEventListener('duel:anon:OPP_BACK', (e) => {
-  showToast(`${e.detail?.name || 'Your opponent'} is back.`, 2000);
-});
-
 window.addEventListener(`duel:anon:opp_guess_result`,(payload) => {
   console.log("Opponent has guessed something");
 //object will look like this

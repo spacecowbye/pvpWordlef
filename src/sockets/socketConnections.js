@@ -13,15 +13,6 @@ const filepath = import.meta.url;
 const logger = new Logger(filepath);
 
 
-// Tell this player if their opponent is currently away (dropped, timer running)
-const emitIfOpponentAway = (socket, room_id, user_id) => {
-    const away = roomManager.getAwayOpponent(room_id, user_id);
-    if(away){
-        const name = roomManager.getPlayerNames(room_id, user_id)?.opponent ?? "Your opponent";
-        socket.emit(`duel:anon:OPP_AWAY`, { name, remaining_ms : away.remaining_ms });
-    }
-};
-
 export const registerSocketHandlers = (io) => {
     //socket middleware handling
 
@@ -147,8 +138,6 @@ export const registerSocketHandlers = (io) => {
                 case "READY_PLAYER_TWO":
                     io.to(room_id).emit(`duel:anon:BEGIN_GAME`);
                     socket.emit(`duel:anon:ROOM_READY`);
-                    // player one dropped while waiting and their timer is still running
-                    emitIfOpponentAway(socket, verified_room_id, verified_user_id);
                     return;
                 case "RESUMED": {
                     const snapshot = gameManager.getSnapshotFor(verified_room_id, verified_user_id);
@@ -158,8 +147,6 @@ export const registerSocketHandlers = (io) => {
                         return;
                     }
                     socket.emit(`duel:anon:RESUME`, snapshot);
-                    socket.to(verified_room_id).emit(`duel:anon:OPP_BACK`, { name : snapshot.you.name });
-                    emitIfOpponentAway(socket, verified_room_id, verified_user_id);
                     return;
                 }
                 case "USER_NOT_EXPECTED":
@@ -223,11 +210,7 @@ export const registerSocketHandlers = (io) => {
             if(userService.userIdToSocketMap.get(user_id) !== socket){
                 return;
             }
-            const away = roomManager.handlePlayerDisconnect(room_id, user_id);
-            if(away){
-                const name = roomManager.getPlayerNames(room_id, user_id)?.you ?? "Your opponent";
-                socket.to(room_id).emit(`duel:anon:OPP_AWAY`, { name, remaining_ms : away.grace_ms });
-            }
+            roomManager.handlePlayerDisconnect(room_id, user_id);
         })
     })
 }

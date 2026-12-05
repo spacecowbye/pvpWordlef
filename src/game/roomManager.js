@@ -145,27 +145,25 @@ class RoomManager{
         return;        
     }
     // A seated player's duel socket dropped. They get ABANDON_GRACE_MS to rejoin with the
-    // same user_id (handleJoinRoom cancels the timer). Returns { grace_ms } if a timer was
-    // started, so the caller can tell the opponent, or null if there is nothing to hold.
+    // same user_id (handleJoinRoom cancels the timer); otherwise abandonAfterGrace ends it.
+    // The opponent isn't told anything until the game actually ends.
     handlePlayerDisconnect(room_id, user_id){
         const room = this.roomIdToRoomMapping.get(room_id);
         if(!room || room.abandoned_by){
-            return null;
+            return;
         }
         const game = gameManager.roomIdToGameStateMap.get(room_id);
         if(game && game.room_status === game.possbile_status.FINISHED){
-            return null; // normal leave after the result
+            return; // normal leave after the result
         }
         const player = room.players.find(p => p.user_id === user_id);
         if(!player){
-            return null;
+            return;
         }
         player.connected = false;
         clearTimeout(player.abandonTimer);
-        player.abandonDeadline = Date.now() + ABANDON_GRACE_MS;
         player.abandonTimer = setTimeout(() => this.abandonAfterGrace(room_id, user_id), ABANDON_GRACE_MS);
         logger.info(`${user_id} dropped from room ${room_id}, ${ABANDON_GRACE_MS / 1000}s to come back`);
-        return { grace_ms : ABANDON_GRACE_MS };
     }
 
     // The grace period ran out. A running game ends as a forfeit (stored on the Game).
@@ -178,24 +176,12 @@ class RoomManager{
             return;
         }
         player.abandonTimer = null;
-        player.abandonDeadline = null;
         if(gameManager.roomIdToGameStateMap.has(room_id)){
             gameManager.endGameByAbandon(room_id, user_id); // no-op if already finished
             return;
         }
         room.abandoned_by = user_id;
         logger.info(`${user_id} abandoned room ${room_id} before it started`);
-    }
-
-    // The opponent of user_id, if they are seated and currently away:
-    // { user_id, remaining_ms }, else null
-    getAwayOpponent(room_id, user_id){
-        const room = this.roomIdToRoomMapping.get(room_id);
-        const opponent = room?.players.find(p => p.user_id !== user_id);
-        if(!opponent || opponent.connected || !opponent.abandonDeadline){
-            return null;
-        }
-        return { user_id : opponent.user_id, remaining_ms : Math.max(0, opponent.abandonDeadline - Date.now()) };
     }
 
     handleJoinRoom(room_id , user_id, socket){
@@ -244,7 +230,6 @@ class RoomManager{
             // cancel the forfeit and give them the seat back on this socket
             clearTimeout(seated.abandonTimer);
             seated.abandonTimer = null;
-            seated.abandonDeadline = null;
             seated.connected = true;
             userService.userIdToSocketMap.set(user_id, socket);
             socket.join(verified_room_id);

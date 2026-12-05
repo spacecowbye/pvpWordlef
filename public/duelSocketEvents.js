@@ -89,13 +89,6 @@ socket.on(`duel:anon:UNEXPECED_BEHAVIOIR`,( payload )=> {
 socket.on(`duel:anon:RESUME`,( payload )=> {
   window.dispatchEvent(new CustomEvent(`duel:anon:RESUME`, { detail : payload }));
 });
-// Opponent's socket dropped: they have remaining_ms to come back before they forfeit
-socket.on(`duel:anon:OPP_AWAY`,( payload )=> {
-  window.dispatchEvent(new CustomEvent(`duel:anon:OPP_AWAY`, { detail : payload }));
-});
-socket.on(`duel:anon:OPP_BACK`,( payload )=> {
-  window.dispatchEvent(new CustomEvent(`duel:anon:OPP_BACK`, { detail : payload }));
-});
 // Our own connection dropped. Socket.IO reconnects by itself and the "connect"
 // handler above sends joinRoom again with the same user_id, which resumes the game.
 socket.on("disconnect", () => {
