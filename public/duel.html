@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>pvpWordle — Arena</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,6 +24,24 @@
     *, *::before, *::after { box-sizing: border-box; }
     html, body { min-height: 100%; margin: 0; }
 
+    /* Mobile: no double-tap zoom, no tap flash, no long-press text selection, no pull-to-refresh bounce */
+    html {
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      overscroll-behavior: none;
+    }
+    body {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      overscroll-behavior: none;
+    }
+
+    /* Tile size: one variable drives the board, so it can shrink to fit short phones */
+    :root { --tile: 58px; --tile-gap: 5px; }
+
     body {
       background: var(--bg);
       color: var(--text);
@@ -36,6 +54,8 @@
       display: flex;
       flex-direction: column;
       padding: 18px;
+      padding-top: max(18px, env(safe-area-inset-top));
+      padding-bottom: max(18px, env(safe-area-inset-bottom));
     }
 
     .topbar {
@@ -146,6 +166,15 @@
       color: var(--text);
       min-height: 19px;
       transition: opacity 0.3s ease;
+      max-width: 100%;
+      overflow-wrap: break-word;
+      hyphens: manual;
+      text-wrap: balance;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
     }
     .card-name.pending { opacity: 0; }
 
@@ -165,9 +194,11 @@
         grid-template-columns: 1fr 1fr;
         grid-template-areas: "you opp" "board board";
         align-items: end; /* pips line up even if one name wraps */
-        row-gap: 18px;
-        width: min(100%, 310px);
+        row-gap: 14px;
+        column-gap: 16px;
+        width: min(100%, 380px);
       }
+      .player-card { max-width: 100%; min-width: 0; }
       .board-section { justify-self: center; }
       .player-card.you { justify-self: start; text-align: left; align-items: flex-start; }
       .player-card.opp { justify-self: end; text-align: right; align-items: flex-end; }
@@ -214,16 +245,16 @@
 
     #game-board {
       display: grid;
-      grid-template-rows: repeat(6, 1fr);
-      gap: 5px;
-      width: 310px;
+      grid-template-rows: repeat(6, var(--tile));
+      gap: var(--tile-gap);
+      width: calc(5 * var(--tile) + 4 * var(--tile-gap));
     }
     .board-row {
       display: grid;
-      grid-template-columns: repeat(5, 58px);
-      gap: 5px;
+      grid-template-columns: repeat(5, var(--tile));
+      gap: var(--tile-gap);
     }
-    .tile { width: 58px; height: 58px; position: relative; }
+    .tile { width: var(--tile); height: var(--tile); position: relative; }
     .tile-inner {
       width: 100%; height: 100%;
       position: relative;
@@ -243,7 +274,7 @@
       position: absolute; inset: 0;
       display: flex; align-items: center; justify-content: center;
       font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
-      font-size: 2rem; font-weight: 700; text-transform: uppercase;
+      font-size: calc(var(--tile) * 0.55); font-weight: 700; text-transform: uppercase;
       border-radius: 4px;
     }
     .tile-face { border: 2px solid var(--border); background: var(--bg); color: var(--text); }
@@ -296,21 +327,30 @@
       100% { transform: perspective(400px) rotateX(-90deg); }
     }
 
+    /* Keys stretch to fill the row, so they're as wide as the screen allows */
     #keyboard {
-      width: 100%; max-width: 500px;
+      width: 100%; max-width: 520px;
       display: flex; flex-direction: column; gap: 8px;
     }
     .key-row { display: flex; justify-content: center; gap: 6px; }
+    /* Middle row is a half key narrower on each side, like a real keyboard */
+    .key-row.offset { padding: 0 calc((100% - 9 * 6px) / 20); }
     .key {
-      height: 58px; min-width: 43px; padding: 0 6px;
+      flex: 1 1 0; min-width: 0;
+      height: 60px; padding: 0;
       border: 1px solid #222; background: #1a1a1a; color: var(--text);
       border-radius: 10px;
       font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
-      font-size: 13px; font-weight: 700; text-transform: uppercase;
-      cursor: pointer; user-select: none;
+      font-size: 15px; font-weight: 700; text-transform: uppercase;
+      cursor: pointer;
+      -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
       transition: background 0.15s, border-color 0.15s;
     }
-    .key.wide { min-width: 65px; font-size: 12px; }
+    /* Enter and Backspace stay big: 1.6 keys wide */
+    .key.wide { flex: 1.6 1 0; font-size: 13px; }
+    .key[data-key="BACKSPACE"] { font-size: 22px; }
     .key:active { filter: brightness(0.85); }
     .key.correct { background: var(--green);  border-color: var(--green);  color: #fff; }
     .key.present { background: var(--yellow); border-color: var(--yellow); color: #fff; }
@@ -330,18 +370,30 @@
     }
 
     @media (max-width: 480px) {
-      .shell { padding: 12px; }
-      .topbar { padding: 12px 14px; border-radius: 14px; }
-      #game-board { width: 270px; }
+      /* Tiles fit both the width (room for the arrows) and the height (room for keyboard + names) */
+      :root {
+        --tile-gap: 4px;
+        --tile: clamp(36px, min(calc((100vw - 100px) / 5), calc((100dvh - 405px) / 6)), 58px);
+      }
+      .shell {
+        padding: 8px;
+        padding-top: max(8px, env(safe-area-inset-top));
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+      }
+      .topbar { padding: 10px 14px; border-radius: 14px; }
+      .main { padding: 10px 0 0; gap: 10px; justify-content: space-between; }
+      #game-content { gap: 12px; width: 100%; flex: 1; justify-content: space-between; }
       .row-arrow { border-top-width: 6px; border-bottom-width: 6px; }
-      .player-arrow { left: -20px; border-left-width: 8px; }
-      .opponent-arrow { right: -20px; border-right-width: 8px; }
-      .board-row { grid-template-columns: repeat(5, 50px); }
-      .tile { width: 50px; height: 50px; }
-      .tile-face, .tile-back { font-size: 1.65rem; }
-      #keyboard { max-width: 100%; }
-      .key { height: 50px; min-width: 35px; font-size: 12px; }
-      .key.wide { min-width: 52px; font-size: 11px; }
+      .player-arrow { left: -18px; border-left-width: 8px; }
+      .opponent-arrow { right: -18px; border-right-width: 8px; }
+      .tile-face, .tile-back { border-radius: 3px; }
+      #keyboard { max-width: 100%; gap: 7px; }
+      .key-row { gap: 5px; }
+      .key-row.offset { padding: 0 calc((100% - 9 * 5px) / 20); }
+      .key { height: 56px; font-size: 15px; border-radius: 7px; }
+      .key.wide { font-size: 12px; }
+      .key[data-key="BACKSPACE"] { font-size: 22px; }
+      .footer { margin-top: 0; min-height: 14px; }
     }
   </style>
 </head>
@@ -436,7 +488,7 @@
           <button class="key" data-key="O" type="button">O</button>
           <button class="key" data-key="P" type="button">P</button>
         </div>
-        <div class="key-row">
+        <div class="key-row offset">
           <button class="key" data-key="A" type="button">A</button>
           <button class="key" data-key="S" type="button">S</button>
           <button class="key" data-key="D" type="button">D</button>
@@ -456,7 +508,7 @@
           <button class="key"      data-key="B" type="button">B</button>
           <button class="key"      data-key="N" type="button">N</button>
           <button class="key"      data-key="M" type="button">M</button>
-          <button class="key wide" data-key="BACKSPACE" type="button">⌫</button>
+          <button class="key wide" data-key="BACKSPACE" type="button" aria-label="Backspace">⌫</button>
         </div>
       </div>
 
@@ -615,6 +667,22 @@ function handleKey(key) {
   if (/^[A-Z]$/.test(k)) addLetter(k);
 }
 
+// iOS Safari ignores user-scalable=no, so stop pinch and double-tap zoom here
+['gesturestart', 'gesturechange', 'gestureend'].forEach(type =>
+  document.addEventListener(type, e => e.preventDefault(), { passive: false }));
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {
+  // keys and dialog buttons must take fast repeat taps (e.g. the two Ls in HELLO);
+  // touch-action: manipulation already stops them zooming
+  if (e.target.closest('button, a, input')) return;
+  let now = Date.now();
+  if (now - lastTouchEnd < 350) e.preventDefault(); // second tap of a double-tap
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('touchmove', e => {
+  if (e.touches.length > 1) e.preventDefault(); // two-finger pinch
+}, { passive: false });
+
 document.getElementById('keyboard').addEventListener('click', e => {
   let key = e.target.closest('[data-key]')?.dataset.key;
   if (key) handleKey(key);
@@ -693,6 +761,7 @@ function setPips(id, used) {
 function setName(id, name) {
   const el = document.getElementById(id);
   el.textContent = name;
+  el.title = name;
   el.classList.remove('pending');
 }
 
