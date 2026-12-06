@@ -137,7 +137,17 @@ document.addEventListener("visibilitychange", () => {
   });
 });
 // sent to both players when the second one joins: unlocks player one's board
-socket.on("duel:anon:BEGIN_GAME",() => {
+socket.on("duel:anon:BEGIN_GAME",(payload) => {
   console.log(`Part of the room now baby`);
   window.dispatchEvent(new CustomEvent(`duel:anon:started`));
+  // payload.remaining_ms: time left on the shared match clock
+  window.dispatchEvent(new CustomEvent(`duel:anon:clock`, { detail : payload }));
 })
+// ---------- Emotes ----------
+// The server knows who we are from the joined socket, so only the emote id goes out
+function sendEmoteToServer(emote){
+  socket.emit(`duel:anon:EMOTE`, { emote });
+}
+socket.on(`duel:anon:opp_emote`,( payload )=> {
+  window.dispatchEvent(new CustomEvent(`duel:anon:opp_emote`, { detail : payload }));
+});

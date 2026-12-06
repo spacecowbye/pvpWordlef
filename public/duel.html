@@ -63,10 +63,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 14px 16px;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: #000;
+      gap: 12px;
+      padding: 4px 2px;
     }
 
     .brand {
@@ -77,6 +75,66 @@
       font-size: 14px;
     }
     .brand span { color: #fff; }
+
+    /* Taunts, top right. Built from EMOTES in the script below. */
+    .emote-bar { display: flex; gap: 6px; }
+    .emote-btn {
+      width: 38px; height: 38px; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+      font-size: 19px; line-height: 1;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform .12s, opacity .2s, border-color .15s;
+    }
+    .emote-btn:hover:not(:disabled) { border-color: #3a3a3a; }
+    .emote-btn:active:not(:disabled) { transform: scale(.88); }
+    .emote-btn:disabled { opacity: .3; cursor: default; }
+    .emote-bar.cooling .emote-btn:not(:disabled) { opacity: .55; }
+
+    /* An emote pops out above whoever sent it, then drifts up and fades */
+    .player-card { position: relative; }
+    .emote-pop {
+      position: absolute;
+      bottom: 100%;
+      font-size: 44px;
+      line-height: 1;
+      pointer-events: none;
+      z-index: 30;
+      animation: emotePop 1.8s cubic-bezier(.2, .8, .3, 1) forwards;
+    }
+    .player-card.you .emote-pop { right: var(--jitter, 0px); }
+    .player-card.opp .emote-pop { left: var(--jitter, 0px); }
+    @keyframes emotePop {
+      0%   { opacity: 0; transform: translateY(14px) scale(.4) rotate(-12deg); }
+      14%  { opacity: 1; transform: translateY(-4px) scale(1.18) rotate(6deg); }
+      22%  { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+      70%  { opacity: 1; transform: translateY(-10px) scale(1); }
+      100% { opacity: 0; transform: translateY(-34px) scale(.9); }
+    }
+    @media (prefers-reduced-motion: reduce) { .emote-pop { animation-name: emoteFade; } }
+    @keyframes emoteFade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+    /* Shared match clock, big and centred above the board */
+    .match-clock {
+      grid-area: clock;
+      justify-self: center;
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-weight: 700;
+      font-size: 46px;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      transition: color .2s;
+    }
+    .match-clock.running { color: var(--text); }
+    .match-clock.low { color: var(--opponent-color); }
+    .match-clock.low.running { animation: clockPulse 1s ease-in-out infinite; }
+    @keyframes clockPulse { 50% { opacity: .55; } }
+    @media (prefers-reduced-motion: reduce) { .match-clock.low.running { animation: none; } }
 
     .meta {
       color: var(--muted);
@@ -121,9 +179,10 @@
     .arena {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
-      grid-template-areas: "you board opp";
+      grid-template-areas: ". clock ." "you board opp";
       align-items: center;
       column-gap: 48px;
+      row-gap: 18px;
       width: min(100%, 760px);
     }
     .board-section { grid-area: board; }
@@ -181,8 +240,8 @@
 
     @media (max-width: 760px) {
       .arena {
-        grid-template-columns: 1fr 1fr;
-        grid-template-areas: "you opp" "board board";
+        grid-template-columns: 1fr auto 1fr;
+        grid-template-areas: "you clock opp" "board board board";
         align-items: end; /* names line up at the bottom even if one wraps */
         row-gap: 14px;
         column-gap: 16px;
@@ -195,6 +254,8 @@
       .player-card.you .card-label { flex-direction: row; }
       .player-card.opp .card-label { flex-direction: row-reverse; }
       .card-name { font-size: 13px; }
+      .match-clock { font-size: 32px; align-self: end; }
+      .emote-pop { font-size: 38px; }
     }
 
     /* Container holding board & dynamic player/opponent arrows */
@@ -370,7 +431,9 @@
         padding-top: max(8px, env(safe-area-inset-top));
         padding-bottom: max(8px, env(safe-area-inset-bottom));
       }
-      .topbar { padding: 10px 14px; border-radius: 14px; }
+      .topbar { padding: 2px 2px; }
+      .emote-bar { gap: 4px; }
+      .emote-btn { width: 33px; height: 33px; font-size: 17px; border-radius: 8px; }
       .main { padding: 10px 0 0; gap: 10px; justify-content: space-between; }
       #game-content { gap: 12px; width: 100%; flex: 1; justify-content: space-between; }
       .row-arrow { border-top-width: 6px; border-bottom-width: 6px; }
@@ -391,7 +454,7 @@
 <div class="shell">
   <header class="topbar">
     <div class="brand">pvp<span>wordle</span></div>
-    <div class="meta" id="session-meta">MATCH ARENA</div>
+    <div class="emote-bar" id="emote-bar" role="group" aria-label="Taunt your opponent"></div>
   </header>
 
   <main class="main">
@@ -399,6 +462,8 @@
       <p id="status" role="status" aria-live="polite">Guess the word.</p>
 
       <div class="arena">
+      <div class="match-clock" id="match-clock" role="timer" aria-label="Time left">8:00</div>
+
       <aside class="player-card you" aria-label="You">
         <span class="card-label">You</span>
         <span class="card-name pending" id="you-name">&nbsp;</span>
@@ -523,6 +588,40 @@ let connectionLost = false; // our socket dropped; input waits for RESUME
 let resumePending  = false; // RESUME arrived, board redraw is queued behind animations
 
 let keyState = new Map();
+
+// ---------- Match clock ----------
+// The server owns the clock and ends the game when it runs out; this only shows it.
+// It sends time left (not an end time), so a wrong device clock can't skew it.
+const LOW_TIME_MS = 60_000;
+let clockDeadline = null; // Date.now() at which the clock hits 0
+let clockInterval = null;
+
+function formatClock(ms) {
+  let total = Math.ceil(Math.max(0, ms) / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function renderClock() {
+  let el = document.getElementById('match-clock');
+  let left = clockDeadline === null ? 0 : clockDeadline - Date.now();
+  el.textContent = formatClock(left);
+  el.classList.toggle('low', clockDeadline !== null && left <= LOW_TIME_MS);
+}
+
+function startClock(remainingMs) {
+  if (gameOver || typeof remainingMs !== 'number') return;
+  clockDeadline = Date.now() + remainingMs;
+  document.getElementById('match-clock').classList.add('running');
+  clearInterval(clockInterval);
+  clockInterval = setInterval(renderClock, 250);
+  renderClock();
+}
+
+function stopClock() {
+  clearInterval(clockInterval);
+  clockInterval = null;
+  document.getElementById('match-clock').classList.remove('running');
+}
 
 function getTile(row, col) {
   return document.getElementById(`tile-${row + 1}-${col + 1}`);
@@ -726,6 +825,13 @@ const ABANDON_LOSE_LINES = [
   'You lost your words, and the match. NAME says thanks.',
 ];
 
+// Clock ran out with nobody solving it
+const TIMEOUT_LINES = [
+  'Eight minutes, zero answers. Impressive in its own way.',
+  'The clock won this one.',
+  'Nobody solved it in time.',
+];
+
 function pickLine(lines) {
   return lines[Math.floor(Math.random() * lines.length)];
 }
@@ -733,6 +839,9 @@ function pickLine(lines) {
 // Final result from the server, shown after the last reveal has finished
 function showGameOver({ outcome, reason, answer, opponent_name }) {
   gameOver = true;
+  stopClock();
+  setEmotesEnabled(false);
+  if (reason === 'timeout') { clockDeadline = Date.now(); renderClock(); }
   waitingForServer = false;
   tabPresence.setBusy(false); // finished tab must not block Play in other tabs
   syncAllArrows();
@@ -742,6 +851,9 @@ function showGameOver({ outcome, reason, answer, opponent_name }) {
     lose: { title: 'You lost', message: pickLine(LOSE_LINES) },
     draw: { title: 'Draw',     message: 'Nobody solved it.' },
   };
+  if (reason === 'timeout') {
+    results.draw.message = pickLine(TIMEOUT_LINES);
+  }
   if (reason === 'abandoned') {
     const name = opponent_name || 'Your opponent';
     results.win.message  = pickLine(ABANDON_WIN_LINES).replace('NAME', name);
@@ -751,9 +863,13 @@ function showGameOver({ outcome, reason, answer, opponent_name }) {
   const result = results[tone];
   setStatus(result.title);
 
+  const eyebrow = reason === 'timeout'   ? 'Time\'s up'
+                : reason === 'abandoned' ? (tone === 'win' ? 'Win by forfeit' : 'Forfeit')
+                : 'Match over';
+
   return showGameModal({
     tone,
-    eyebrow: reason !== 'abandoned' ? 'Match over' : (tone === 'win' ? 'Win by forfeit' : 'Forfeit'),
+    eyebrow,
     title: result.title,
     answer,
     message: result.message,
@@ -781,6 +897,65 @@ window.addEventListener('duel:anon:PLAYER_NAMES', (e) => {
   setName('opp-name', opponent || 'Opponent');
 });
 
+// ---------- Emotes ----------
+// ids must match ALLOWED_EMOTES in src/sockets/socketConnections.js
+const EMOTES = [
+  { id: 'laugh',  glyph: '😂', label: 'Laugh' },
+  { id: 'yawn',   glyph: '🥱', label: 'Yawn' },
+  { id: 'turtle', glyph: '🐢', label: 'Too slow' },
+  { id: 'clown',  glyph: '🤡', label: 'Clown' },
+  { id: 'skull',  glyph: '💀', label: 'Dead' },
+  { id: 'wave',   glyph: '👋', label: 'Bye' },
+];
+const EMOTE_COOLDOWN_MS = 1000; // same as the server's; faster ones would be dropped there
+
+const emoteBar = document.getElementById('emote-bar');
+EMOTES.forEach(({ id, glyph, label }) => {
+  let btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'emote-btn';
+  btn.dataset.emote = id;
+  btn.textContent = glyph;
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+  btn.disabled = true; // until both players are in
+  emoteBar.appendChild(btn);
+});
+
+function setEmotesEnabled(on) {
+  emoteBar.querySelectorAll('.emote-btn').forEach(b => { b.disabled = !on; });
+}
+
+function popEmote(cardSelector, id) {
+  let emote = EMOTES.find(e => e.id === id);
+  let card = document.querySelector(cardSelector);
+  if (!emote || !card) return;
+  let pop = document.createElement('span');
+  pop.className = 'emote-pop';
+  pop.setAttribute('aria-hidden', 'true');
+  pop.textContent = emote.glyph;
+  pop.style.setProperty('--jitter', `${Math.round(Math.random() * 24)}px`); // rapid ones don't stack exactly
+  card.appendChild(pop);
+  setTimeout(() => pop.remove(), 1900);
+}
+
+let emoteCooling = false;
+emoteBar.addEventListener('click', e => {
+  let btn = e.target.closest('[data-emote]');
+  if (!btn) return;
+  btn.blur(); // so Enter/Space typed next goes to the game, not this button
+  if (btn.disabled || emoteCooling || !gameStarted || gameOver) return;
+  sendEmoteToServer(btn.dataset.emote);
+  popEmote('.player-card.you', btn.dataset.emote);
+  emoteCooling = true;
+  emoteBar.classList.add('cooling');
+  setTimeout(() => { emoteCooling = false; emoteBar.classList.remove('cooling'); }, EMOTE_COOLDOWN_MS);
+});
+
+window.addEventListener('duel:anon:opp_emote', (e) => {
+  popEmote('.player-card.opp', e.detail?.emote);
+});
+
 const INVALID_GUESS_TEXT = {
   not_a_word:       'Not a valid word',
   not_started:      'Opponent hasn\'t joined yet',
@@ -806,9 +981,13 @@ window.addEventListener('duel:anon:waiting', () => {
   if (gameStarted) return;
   setStatus('Waiting for your opponent...');
 });
+window.addEventListener('duel:anon:clock', (e) => {
+  startClock(e.detail?.remaining_ms);
+});
 window.addEventListener('duel:anon:started', () => {
   if (gameStarted) return;
   gameStarted = true;
+  setEmotesEnabled(true);
   setStatus(`Attempt ${currentRow + 1} of 6`);
 });
 
@@ -851,8 +1030,9 @@ function paintRevealedRow(row, letters) {
 }
 
 // Draw the whole game from the server's snapshot in one go (see gameManager.getSnapshotFor)
-function restoreFromSnapshot({ you, opponent }) {
+function restoreFromSnapshot({ you, opponent, remaining_ms }) {
   resetBoard();
+  startClock(remaining_ms);
   you.rows.forEach((letters, row) => {
     paintRevealedRow(row, letters);
     updateKeyboard(letters.map(l => l.letter).join(''), letters.map(l => l.status));
@@ -882,6 +1062,7 @@ window.addEventListener('duel:anon:RESUME', (e) => {
   queueAnimation(async () => {
     restoreFromSnapshot(e.detail);
     gameStarted = true;
+    if (!gameOver) setEmotesEnabled(true);
     showToast('Back in the game', 1500);
   }).finally(() => { resumePending = false; });
 });

@@ -6,6 +6,9 @@ import { EventEmitter } from "node:events";
 
 
 export const gameManagerEvents = new EventEmitter();
+
+// Both players share one match clock. When it runs out and nobody has solved it, it's a draw.
+export const GAME_DURATION_MS = 8 * 60_000;
 const filename = import.meta.url;
 const logger = new Logger(filename);
 
@@ -36,6 +39,11 @@ class GameManager{
             }
             if(gameState.room_status === gameState.possbile_status.FINISHED){
                 return; // game_over was already sent to both players
+            }
+            if(this.getRemainingMs(gameState) <= 0){
+                // clock ran out but the timer hasn't fired yet: too late for this guess
+                this.finishGame(gameState, null, "timeout");
+                return;
             }
         
             const playerList = gameState.players.filter( element => user_id === element.user_id);
@@ -100,6 +108,8 @@ class GameManager{
 
     // The only place a game ends: stores the result on the Game, then tells both players.
     finishGame(gameState, winner_user_id, reason){
+        clearTimeout(gameState.clockTimer);
+        gameState.clockTimer = null;
         gameState.room_status = gameState.possbile_status.FINISHED;
         gameState.winner_user_id = winner_user_id;
         gameState.end_reason = reason;
@@ -112,6 +122,26 @@ class GameManager{
             answer : gameState.WORDLE_ANSWER,
             player_user_ids : gameState.players.map(p => p.user_id)
         });
+    }
+
+    // Milliseconds left on the match clock (0 once it has run out)
+    getRemainingMs(gameStateOrRoomId){
+        const gameState = typeof gameStateOrRoomId === "string"
+            ? this.roomIdToGameStateMap.get(gameStateOrRoomId)
+            : gameStateOrRoomId;
+        if(!gameState || !gameState.ends_at){
+            return 0;
+        }
+        return Math.max(0, gameState.ends_at - Date.now());
+    }
+
+    // The clock ran out with nobody having solved it
+    endGameByTimeout(room_id){
+        const gameState = this.roomIdToGameStateMap.get(room_id);
+        if(!gameState || gameState.room_status === gameState.possbile_status.FINISHED){
+            return;
+        }
+        this.finishGame(gameState, null, "timeout");
     }
 
     // Stored result of a finished game, from one player's point of view, or null if
@@ -136,6 +166,7 @@ class GameManager{
     //
     // {
     //   room_id, status : "UNFINISHED" | "FINISHED",
+    //   remaining_ms : time left on the match clock (0 once finished)
     //   you      : { name, attemptCount, rows : [[{ letter, status } x5], ...] },
     //   opponent : { name, attemptCount },  // their colours are a one-off animation; only
     //                                       // the count (their arrow) stays on screen
@@ -156,6 +187,7 @@ class GameManager{
         return {
             room_id,
             status : gameState.room_status,
+            remaining_ms : gameState.room_status === gameState.possbile_status.FINISHED ? 0 : this.getRemainingMs(gameState),
             you : {
                 name : player.username,
                 attemptCount : player.attempts.length,
@@ -188,8 +220,8 @@ class GameManager{
         logger.info(`Starting game for room_id ${Room.room_id}`);
         const gameState = new Game(Room);
         this.roomIdToGameStateMap.set(Room.room_id,gameState);
-        // todo start timers
-        // todo send ui event start game
+        gameState.ends_at = Date.now() + GAME_DURATION_MS;
+        gameState.clockTimer = setTimeout(() => this.endGameByTimeout(Room.room_id), GAME_DURATION_MS);
     }
     processEvent(room_id,user_id,attemptedGuess){
         // all 3 arguements have been verified before reaching this state

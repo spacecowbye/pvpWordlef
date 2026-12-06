@@ -26,7 +26,10 @@ export class Game{
         this.room_status = this.possbile_status.UNFINISHED ; 
         // Set together with room_status = FINISHED, by gameManager.finishGame
         this.winner_user_id = null; // null on a draw
-        this.end_reason = null;     // "solved" | "out_of_attempts" | "abandoned"
+        this.end_reason = null;     // "solved" | "out_of_attempts" | "abandoned" | "timeout"
+        // Shared match clock, set by gameManager.startGame
+        this.ends_at = null;        // ms timestamp (server clock)
+        this.clockTimer = null;
         this.room_id = Room.room_id;
         this.players = Room.players;
         this.WORDLE_ANSWER = getRandomWordforWordle();

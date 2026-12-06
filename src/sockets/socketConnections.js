@@ -12,6 +12,10 @@ import gameManager, { gameManagerEvents } from "../game/gameManager.js";
 const filepath = import.meta.url;
 const logger = new Logger(filepath);
 
+// keep in step with EMOTES in public/duel.html
+const ALLOWED_EMOTES = new Set(["laugh", "yawn", "turtle", "clown", "skull", "wave"]);
+const EMOTE_COOLDOWN_MS = 1000;
+
 
 export const registerSocketHandlers = (io) => {
     //socket middleware handling
@@ -136,7 +140,8 @@ export const registerSocketHandlers = (io) => {
                     socket.emit(`duel:anon:READY_PLAYER_ONE`);
                     return;
                 case "READY_PLAYER_TWO":
-                    io.to(room_id).emit(`duel:anon:BEGIN_GAME`);
+                    // clients count down from remaining_ms on their own clock, so clock skew doesn't matter
+                    io.to(room_id).emit(`duel:anon:BEGIN_GAME`, { remaining_ms : gameManager.getRemainingMs(verified_room_id) });
                     socket.emit(`duel:anon:ROOM_READY`);
                     return;
                 case "RESUMED": {
@@ -199,7 +204,26 @@ export const registerSocketHandlers = (io) => {
             if(typeof ack === "function") ack();
         })
 
-        socket.on("matchmaking:anon:join",async() => {    
+        // a seated player taunts the other one. Only known emote ids are relayed,
+        // and the sender comes from socket.data (set on join), never from the payload.
+        socket.on("duel:anon:EMOTE",(payload) => {
+            const { user_id, room_id } = socket.data;
+            if(!user_id || !room_id) return;
+            if(userService.userIdToSocketMap.get(user_id) !== socket) return; // stale socket
+            const emote = payload?.emote;
+            if(!ALLOWED_EMOTES.has(emote)) return;
+
+            const now = Date.now();
+            if(now - (socket.data.lastEmoteAt ?? 0) < EMOTE_COOLDOWN_MS) return;
+            socket.data.lastEmoteAt = now;
+
+            const room = roomManager.roomIdToRoomMapping.get(room_id);
+            const opponent = room?.players.find(p => p.user_id !== user_id);
+            if(!opponent) return;
+            userService.userIdToSocketMap.get(opponent.user_id)?.emit(`duel:anon:opp_emote`, { emote });
+        })
+
+        socket.on("matchmaking:anon:join",async() => {
             const anonymousPlayer = userService.createAnonymousPlayer(socket);
             await addToAnonMatchmakingQueue(anonymousPlayer);
             logger.info(`Successfully joined the anonymous matchmaking queue with user_id : ${anonymousPlayer.user_id}`);
