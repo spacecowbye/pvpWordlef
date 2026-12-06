@@ -11,7 +11,6 @@ export const WORDS = [
     "Overconfident",
     "Semi-Literate",
     "Confidently Wrong",
-    "Discount",
     "Off-Brand",
     "Knock-Off",
     "Budget",
@@ -24,10 +23,8 @@ export const WORDS = [
     "Retired",
     "Former",
     "Honorary",
-    "Theoretical",
     "Accidental",
     "Overrated",
-    "Underqualified",
     "Unverified",
     "Clearly A",
     "Totally A",
@@ -38,12 +35,8 @@ export const WORDS = [
     // Medieval & Noble
     "Exiled",
     "Disgraced",
-    "Feudal",
-    "Outlawed",
-    "Rogue",
     "Ye Olde",
     "Cursed",
-    "Jousting",
 
     // Chaotic Energy
     "Unhinged",
@@ -63,19 +56,14 @@ export const NOUNS = [
     "Scholar",
     "Thesaurus",
     "Dictionary",
-    "Spellchecker",
     "Prodigy",
-    "Grandmaster",
-    "Professor",
     "Oracle",
     "Word Wizard",
     "Vowel Expert",
     "Autocorrect",
     "Scribe",
-    "Pedant",
 
     // Medieval & Royal
-    "Prince",
     "Jester",
     "Squire",
     "Knight",
@@ -87,7 +75,6 @@ export const NOUNS = [
     "Baron",
 
     // Animals & Chaotic Energy
-    "Pangolin",
     "Capybara",
     "Goblin",
     "Gremlin",

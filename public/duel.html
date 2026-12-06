@@ -87,6 +87,11 @@
       align-items: flex-end;
       gap: 28px;
     }
+    /* Desktop: both names line up level with the top row of the board.
+       (Centring would put yours higher, since the taunts sit under it.) */
+    @media (min-width: 761px) {
+      .you-side, .player-card.opp { align-self: start; padding-top: 6px; }
+    }
     .taunts { display: flex; flex-direction: column; gap: 6px; width: 196px; }
     .taunt-row { display: grid; gap: 6px; }
     .taunt-row.phrases { grid-template-columns: repeat(2, 1fr); }
