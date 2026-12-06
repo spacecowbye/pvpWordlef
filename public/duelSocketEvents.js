@@ -37,12 +37,14 @@ socket.on("duel:anon:NO_SUCH_ROOM", () => {
 // 3. Handle Player 1 waiting state
 socket.on("duel:anon:READY_PLAYER_ONE", () => {
   showToast("Waiting for an opponent to join...", 2000);
+  window.dispatchEvent(new CustomEvent(`duel:anon:waiting`));
   // Optional: Update local state / render "Waiting" spinner in your game UI
 });
 
 // 4. Handle Player 2 join / Game Start state
 socket.on("duel:anon:ROOM_READY", () => {
   showToast("Opponent connected! Game starting...", 2500);
+  window.dispatchEvent(new CustomEvent(`duel:anon:started`));
   // Trigger game initialization or transition to match board
   onStartGame();
 });
@@ -103,14 +105,39 @@ function onStartGame(){
     console.log(`Starting the game baby`);
 }
 
+// A socket can look connected while it is actually dead: iOS freezes background
+// tabs and their WebSocket dies, but the client only notices after the ping
+// timeout (up to ~55s). Anything sent meanwhile is lost. So important emits
+// wait for a server ack, and a missing ack forces a fresh connection; the
+// "connect" handler then rejoins and the server answers with RESUME.
+const ACK_TIMEOUT_MS = 4000;
+
+function forceReconnect(){
+  console.warn(`No ack from server, reconnecting`);
+  socket.disconnect(); // fires "disconnect" -> input blocked until RESUME
+  socket.connect();
+}
+
 function submitGuessToServer(attemptedGuess){
   console.log(`Submitting ${attemptedGuess} to server`);
-  socket.emit(`duel:anon:SUBMIT_GUESS`,{
+  socket.timeout(ACK_TIMEOUT_MS).emit(`duel:anon:SUBMIT_GUESS`,{
       "room_id" : room_id,
       "user_id" : user_id,
       "attemptedGuess" : attemptedGuess
-  })
+  }, (err) => {
+    if (err && socket.connected) forceReconnect();
+  });
 }
+
+// Coming back to the tab: check the connection before the player starts typing
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !socket.connected) return;
+  socket.timeout(ACK_TIMEOUT_MS).emit(`duel:anon:PING`, (err) => {
+    if (err && socket.connected) forceReconnect();
+  });
+});
+// sent to both players when the second one joins: unlocks player one's board
 socket.on("duel:anon:BEGIN_GAME",() => {
   console.log(`Part of the room now baby`);
+  window.dispatchEvent(new CustomEvent(`duel:anon:started`));
 })

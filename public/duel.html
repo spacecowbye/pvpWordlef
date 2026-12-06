@@ -518,8 +518,9 @@ let currentGuess = '';
 let lastSubmittedGuess = '';
 let outOfAttempts = false; // we've used all 6 rows, still waiting on the opponent
 let gameOver     = false;
-let gameStarted  = true; 
+let gameStarted  = false; // true once both players are in (BEGIN_GAME or RESUME)
 let connectionLost = false; // our socket dropped; input waits for RESUME
+let resumePending  = false; // RESUME arrived, board redraw is queued behind animations
 
 let keyState = new Map();
 
@@ -646,7 +647,11 @@ async function onGuessResult(arrayOfLettersAndStatus){
 }
 
 function handleKey(key) {
-  if (gameOver || outOfAttempts || !gameStarted || connectionLost || modalOpen || isAnimating()) return;
+  // Typing is allowed while animations play (e.g. a backlog of opponent reveals
+  // after the tab was in the background); dropping keys there lost letters.
+  // Our own row can't move under us: waitingForServer holds input until our
+  // reveal has finished and currentRow has advanced.
+  if (gameOver || outOfAttempts || !gameStarted || connectionLost || resumePending || modalOpen) return;
   let k = key.toUpperCase();
   if (k === 'ENTER')     { submitGuess(); return; }
   if (k === 'BACKSPACE') { deleteLetter(); return; }
@@ -776,18 +781,35 @@ window.addEventListener('duel:anon:PLAYER_NAMES', (e) => {
   setName('opp-name', opponent || 'Opponent');
 });
 
-function showInvalidGuessToast() {
-  showBoardToast('Not a valid word', currentRow);
+const INVALID_GUESS_TEXT = {
+  not_a_word:       'Not a valid word',
+  not_started:      'Opponent hasn\'t joined yet',
+  no_attempts_left: 'No attempts left',
+};
+
+function showInvalidGuessToast(reason) {
+  showBoardToast(INVALID_GUESS_TEXT[reason] || INVALID_GUESS_TEXT.not_a_word, currentRow);
 }
 
 // Server rejected the guess: put it back on the board so it can be edited,
 // and unlock input (no guess_result will arrive for it).
-window.addEventListener('duel:anon:invalidGuess', () => {
+window.addEventListener('duel:anon:invalidGuess', (e) => {
   currentGuess = lastSubmittedGuess;
   paintCurrentRow();
   waitingForServer = false;
   shakeCurrentRow();
-  showInvalidGuessToast();
+  showInvalidGuessToast(e.detail?.reason);
+});
+
+// Input stays locked until the opponent is in the room too
+window.addEventListener('duel:anon:waiting', () => {
+  if (gameStarted) return;
+  setStatus('Waiting for your opponent...');
+});
+window.addEventListener('duel:anon:started', () => {
+  if (gameStarted) return;
+  gameStarted = true;
+  setStatus(`Attempt ${currentRow + 1} of 6`);
 });
 
 window.addEventListener('duel:anon:UNEXPECED_BEHAVIOIR', () => {
@@ -836,8 +858,11 @@ function restoreFromSnapshot({ you, opponent }) {
     updateKeyboard(letters.map(l => l.letter).join(''), letters.map(l => l.status));
   });
 
+  // A guess sent on a dead socket never reached the server: put it back so the
+  // player can just press Enter again instead of retyping it.
+  let guessLost = waitingForServer && lastSubmittedGuess && you.rows.length === currentRow;
   currentRow = you.rows.length;
-  currentGuess = '';
+  currentGuess = guessLost ? lastSubmittedGuess : '';
   lastSubmittedGuess = '';
   waitingForServer = false;
   outOfAttempts = currentRow >= 6;
@@ -848,14 +873,17 @@ function restoreFromSnapshot({ you, opponent }) {
   setName('opp-name', opponent.name);
   syncAllArrows();
   setStatus(outOfAttempts ? 'Out of attempts. Waiting for your opponent...' : `Attempt ${currentRow + 1} of 6`);
+  if (!outOfAttempts) paintCurrentRow();
 }
 
 window.addEventListener('duel:anon:RESUME', (e) => {
   // queued so it lands after any animation that was mid-way when the socket dropped
+  resumePending = true;
   queueAnimation(async () => {
     restoreFromSnapshot(e.detail);
+    gameStarted = true;
     showToast('Back in the game', 1500);
-  });
+  }).finally(() => { resumePending = false; });
 });
 
 window.addEventListener('duel:self:disconnected', () => {

@@ -28,8 +28,14 @@ class GameManager{
         //cleaned_guess is verified to be real and lowercased and trimmed.
         try{
             const gameState = this.roomIdToGameStateMap.get(room_id);
-            if(!gameState || gameState.room_status === gameState.possbile_status.FINISHED){
-                return new Error("No such Game on server");
+            if(!gameState){
+                // opponent hasn't joined yet, so there is no game. Always answer: the
+                // client locks input after submitting and waits for a reply.
+                gameManagerEvents.emit(`duel:anon:invalidGuess`, { room_id, user_id, attemptedGuess : cleaned_guess, reason : "not_started" });
+                return;
+            }
+            if(gameState.room_status === gameState.possbile_status.FINISHED){
+                return; // game_over was already sent to both players
             }
         
             const playerList = gameState.players.filter( element => user_id === element.user_id);
@@ -65,6 +71,7 @@ class GameManager{
             }
             else{
                 logger.error(`Exceeded attempt count`);
+                gameManagerEvents.emit(`duel:anon:invalidGuess`, { room_id, user_id, attemptedGuess : cleaned_guess, reason : "no_attempts_left" });
                 return;
             }
         }

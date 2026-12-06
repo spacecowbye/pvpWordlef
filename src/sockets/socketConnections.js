@@ -74,10 +74,10 @@ export const registerSocketHandlers = (io) => {
 
     // forward guess rejections and unexpected errors from gameManager to the player who caused them
     gameManagerEvents.on(`duel:anon:invalidGuess`,(payload) => {
-        const { user_id, attemptedGuess } = payload;
+        const { user_id, attemptedGuess, reason = "not_a_word" } = payload;
         const socketPlayer = userService.userIdToSocketMap.get(user_id);
         if(socketPlayer){
-            socketPlayer.emit(`duel:anon:invalidGuess`, { attemptedGuess });
+            socketPlayer.emit(`duel:anon:invalidGuess`, { attemptedGuess, reason });
         }
     });
 
@@ -171,8 +171,11 @@ export const registerSocketHandlers = (io) => {
             }
 
         })
-        socket.on("duel:anon:SUBMIT_GUESS",(payload) => {
-            const {room_id , user_id , attemptedGuess } = payload; 
+        socket.on("duel:anon:SUBMIT_GUESS",(payload, ack) => {
+            // tell the client its guess arrived; without this it can't tell a live socket
+            // from one that died while the tab was frozen (iOS background tabs)
+            if(typeof ack === "function") ack();
+            const {room_id , user_id , attemptedGuess } = payload ?? {}; 
             let verified_room_id = roomManager.verifyRoom(room_id);
             if(!verified_room_id){
                 socket.emit(`duel:anon:INVALID_ARGUEMENTS`);
@@ -191,6 +194,11 @@ export const registerSocketHandlers = (io) => {
             roomManager.handleDuelSocketEvent(verified_room_id,verified_user_id,attemptedGuess);
         })
         
+        // client checks its connection is really alive, e.g. after the tab was backgrounded
+        socket.on("duel:anon:PING",(ack) => {
+            if(typeof ack === "function") ack();
+        })
+
         socket.on("matchmaking:anon:join",async() => {    
             const anonymousPlayer = userService.createAnonymousPlayer(socket);
             await addToAnonMatchmakingQueue(anonymousPlayer);
