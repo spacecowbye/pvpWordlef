@@ -76,23 +76,40 @@
     }
     .brand span { color: #fff; }
 
-    /* Taunts, top right. Built from EMOTES in the script below. */
-    .emote-bar { display: flex; gap: 6px; }
-    .emote-btn {
-      width: 38px; height: 38px; padding: 0;
+    /* Taunt panel: phrases on top, emojis below. Desktop: left of the board under
+       your name. Phones: a full-width strip between the board and the keyboard.
+       Built from TAUNTS in the script below. */
+    .you-side {
+      grid-area: you;
+      justify-self: end;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 28px;
+    }
+    .taunts { display: flex; flex-direction: column; gap: 6px; width: 196px; }
+    .taunt-row { display: grid; gap: 6px; }
+    .taunt-row.phrases { grid-template-columns: repeat(2, 1fr); }
+    .taunt-row.emojis  { grid-template-columns: repeat(4, 1fr); }
+    .taunt-btn {
+      min-width: 0; height: 34px; padding: 0 6px;
       display: flex; align-items: center; justify-content: center;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 9px;
       background: var(--panel);
-      font-size: 19px; line-height: 1;
+      color: var(--text);
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 13px; font-weight: 700;
+      white-space: nowrap;
       cursor: pointer;
       touch-action: manipulation;
-      transition: transform .12s, opacity .2s, border-color .15s;
+      transition: transform .12s, opacity .2s, border-color .15s, background .15s;
     }
-    .emote-btn:hover:not(:disabled) { border-color: #3a3a3a; }
-    .emote-btn:active:not(:disabled) { transform: scale(.88); }
-    .emote-btn:disabled { opacity: .3; cursor: default; }
-    .emote-bar.cooling .emote-btn:not(:disabled) { opacity: .55; }
+    .taunt-btn.emoji { height: 38px; font-size: 19px; line-height: 1; letter-spacing: 0; }
+    .taunt-btn:hover:not(:disabled) { border-color: #3a3a3a; background: #141414; }
+    .taunt-btn:active:not(:disabled) { transform: scale(.92); }
+    .taunt-btn:disabled { opacity: .3; cursor: default; }
+    .taunts.cooling .taunt-btn:not(:disabled) { opacity: .5; }
 
     /* An emote pops out above whoever sent it, then drifts up and fades */
     .player-card { position: relative; }
@@ -107,6 +124,18 @@
     }
     .player-card.you .emote-pop { right: var(--jitter, 0px); }
     .player-card.opp .emote-pop { left: var(--jitter, 0px); }
+    /* Phrases pop as a little speech bubble instead of a big glyph */
+    .emote-pop.phrase {
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--text);
+      color: var(--bg);
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 14px; font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      margin-bottom: 6px;
+    }
     @keyframes emotePop {
       0%   { opacity: 0; transform: translateY(14px) scale(.4) rotate(-12deg); }
       14%  { opacity: 1; transform: translateY(-4px) scale(1.18) rotate(6deg); }
@@ -206,10 +235,8 @@
       align-items: center;
       gap: 6px;
       color: var(--muted);
-      font-family: monospace;
-      font-size: 10px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      font-size: 12px;
+      font-weight: 500;
     }
     .card-label::before {
       content: '';
@@ -241,7 +268,7 @@
     @media (max-width: 760px) {
       .arena {
         grid-template-columns: 1fr auto 1fr;
-        grid-template-areas: "you clock opp" "board board board";
+        grid-template-areas: "you clock opp" "board board board" "taunts taunts taunts";
         align-items: end; /* names line up at the bottom even if one wraps */
         row-gap: 14px;
         column-gap: 16px;
@@ -256,6 +283,14 @@
       .card-name { font-size: 13px; }
       .match-clock { font-size: 32px; align-self: end; }
       .emote-pop { font-size: 38px; }
+      /* names sit at the screen edges here, so pops grow inwards */
+      .player-card.you .emote-pop { right: auto; left: var(--jitter, 0px); }
+      .player-card.opp .emote-pop { left: auto; right: var(--jitter, 0px); }
+      .you-side { display: contents; }
+      .taunts { grid-area: taunts; width: 100%; gap: 5px; }
+      .taunt-row { gap: 5px; }
+      .taunt-row.phrases { grid-template-columns: repeat(4, 1fr); }
+      .taunt-row.emojis  { grid-template-columns: repeat(4, 1fr); }
     }
 
     /* Container holding board & dynamic player/opponent arrows */
@@ -432,8 +467,9 @@
         padding-bottom: max(8px, env(safe-area-inset-bottom));
       }
       .topbar { padding: 2px 2px; }
-      .emote-bar { gap: 4px; }
-      .emote-btn { width: 33px; height: 33px; font-size: 17px; border-radius: 8px; }
+      .arena { row-gap: 10px; }
+      .taunt-btn { height: 30px; font-size: 12px; border-radius: 8px; }
+      .taunt-btn.emoji { height: 32px; font-size: 17px; }
       .main { padding: 10px 0 0; gap: 10px; justify-content: space-between; }
       #game-content { gap: 12px; width: 100%; flex: 1; justify-content: space-between; }
       .row-arrow { border-top-width: 6px; border-bottom-width: 6px; }
@@ -448,13 +484,27 @@
       .key[data-key="BACKSPACE"] { font-size: 22px; }
       .footer { margin-top: 0; min-height: 14px; }
     }
+
+    /* Short phones (e.g. iPhone SE with Safari's bars): tighten everything so the
+       taunt strip and the whole keyboard still fit without scrolling */
+    @media (max-width: 480px) and (max-height: 620px) {
+      :root { --tile: clamp(30px, min(calc((100vw - 100px) / 5), calc((100dvh - 405px) / 6)), 58px); }
+      .main { padding-top: 4px; }
+      #game-content { gap: 8px; }
+      .arena { row-gap: 8px; }
+      .match-clock { font-size: 26px; }
+      .taunts, .taunt-row { gap: 4px; }
+      .taunt-btn { height: 26px; font-size: 11px; }
+      .taunt-btn.emoji { height: 28px; font-size: 15px; }
+      #keyboard { gap: 5px; }
+      .key { height: 44px; }
+    }
   </style>
 </head>
 <body>
 <div class="shell">
   <header class="topbar">
     <div class="brand">pvp<span>wordle</span></div>
-    <div class="emote-bar" id="emote-bar" role="group" aria-label="Taunt your opponent"></div>
   </header>
 
   <main class="main">
@@ -464,10 +514,16 @@
       <div class="arena">
       <div class="match-clock" id="match-clock" role="timer" aria-label="Time left">8:00</div>
 
-      <aside class="player-card you" aria-label="You">
-        <span class="card-label">You</span>
-        <span class="card-name pending" id="you-name">&nbsp;</span>
-      </aside>
+      <div class="you-side">
+        <aside class="player-card you" aria-label="You">
+          <span class="card-label">You</span>
+          <span class="card-name pending" id="you-name">&nbsp;</span>
+        </aside>
+        <div class="taunts" id="taunts" role="group" aria-label="Taunt your opponent">
+          <div class="taunt-row phrases"></div>
+          <div class="taunt-row emojis"></div>
+        </div>
+      </div>
 
       <section class="board-section" aria-label="Wordle board">
         <div class="board-container">
@@ -523,7 +579,7 @@
       </section>
 
       <aside class="player-card opp" aria-label="Opponent">
-        <span class="card-label">Opponent</span>
+        <span class="card-label">Opp</span>
         <span class="card-name pending" id="opp-name">&nbsp;</span>
       </aside>
       </div>
@@ -898,49 +954,51 @@ window.addEventListener('duel:anon:PLAYER_NAMES', (e) => {
 });
 
 // ---------- Emotes ----------
-// ids must match ALLOWED_EMOTES in src/sockets/socketConnections.js
-const EMOTES = [
-  { id: 'laugh',  glyph: '😂', label: 'Laugh' },
-  { id: 'yawn',   glyph: '🥱', label: 'Yawn' },
-  { id: 'turtle', glyph: '🐢', label: 'Too slow' },
-  { id: 'clown',  glyph: '🤡', label: 'Clown' },
-  { id: 'skull',  glyph: '💀', label: 'Dead' },
-  { id: 'wave',   glyph: '👋', label: 'Bye' },
+// ids must match ALLOWED_EMOTES in src/sockets/socketConnections.js.
+// Only the id goes over the wire, so nobody can send their own text.
+const TAUNTS = [
+  { id: 'slow',   kind: 'phrase', text: 'Too slow' },
+  { id: 'lucky',  kind: 'phrase', text: 'So lucky' },
+  { id: 'nice',   kind: 'phrase', text: 'Nice try' },
+  { id: 'easy',   kind: 'phrase', text: 'Easy' },
+  { id: 'laugh',  kind: 'emoji',  text: '😂', label: 'Laugh' },
+  { id: 'yawn',   kind: 'emoji',  text: '🥱', label: 'Yawn' },
+  { id: 'turtle', kind: 'emoji',  text: '🐢', label: 'Turtle' },
+  { id: 'clown',  kind: 'emoji',  text: '🤡', label: 'Clown' },
 ];
 const EMOTE_COOLDOWN_MS = 1000; // same as the server's; faster ones would be dropped there
 
-const emoteBar = document.getElementById('emote-bar');
-EMOTES.forEach(({ id, glyph, label }) => {
+const tauntPanel = document.getElementById('taunts');
+TAUNTS.forEach(({ id, kind, text, label }) => {
   let btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'emote-btn';
+  btn.className = `taunt-btn ${kind}`;
   btn.dataset.emote = id;
-  btn.textContent = glyph;
-  btn.title = label;
-  btn.setAttribute('aria-label', label);
+  btn.textContent = text;
+  if (label) { btn.title = label; btn.setAttribute('aria-label', label); }
   btn.disabled = true; // until both players are in
-  emoteBar.appendChild(btn);
+  tauntPanel.querySelector(kind === 'phrase' ? '.phrases' : '.emojis').appendChild(btn);
 });
 
 function setEmotesEnabled(on) {
-  emoteBar.querySelectorAll('.emote-btn').forEach(b => { b.disabled = !on; });
+  tauntPanel.querySelectorAll('.taunt-btn').forEach(b => { b.disabled = !on; });
 }
 
 function popEmote(cardSelector, id) {
-  let emote = EMOTES.find(e => e.id === id);
+  let taunt = TAUNTS.find(t => t.id === id);
   let card = document.querySelector(cardSelector);
-  if (!emote || !card) return;
+  if (!taunt || !card) return;
   let pop = document.createElement('span');
-  pop.className = 'emote-pop';
+  pop.className = `emote-pop ${taunt.kind}`;
   pop.setAttribute('aria-hidden', 'true');
-  pop.textContent = emote.glyph;
+  pop.textContent = taunt.text;
   pop.style.setProperty('--jitter', `${Math.round(Math.random() * 24)}px`); // rapid ones don't stack exactly
   card.appendChild(pop);
   setTimeout(() => pop.remove(), 1900);
 }
 
 let emoteCooling = false;
-emoteBar.addEventListener('click', e => {
+tauntPanel.addEventListener('click', e => {
   let btn = e.target.closest('[data-emote]');
   if (!btn) return;
   btn.blur(); // so Enter/Space typed next goes to the game, not this button
@@ -948,8 +1006,8 @@ emoteBar.addEventListener('click', e => {
   sendEmoteToServer(btn.dataset.emote);
   popEmote('.player-card.you', btn.dataset.emote);
   emoteCooling = true;
-  emoteBar.classList.add('cooling');
-  setTimeout(() => { emoteCooling = false; emoteBar.classList.remove('cooling'); }, EMOTE_COOLDOWN_MS);
+  tauntPanel.classList.add('cooling');
+  setTimeout(() => { emoteCooling = false; tauntPanel.classList.remove('cooling'); }, EMOTE_COOLDOWN_MS);
 });
 
 window.addEventListener('duel:anon:opp_emote', (e) => {

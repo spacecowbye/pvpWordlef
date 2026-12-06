@@ -12,8 +12,8 @@ import gameManager, { gameManagerEvents } from "../game/gameManager.js";
 const filepath = import.meta.url;
 const logger = new Logger(filepath);
 
-// keep in step with EMOTES in public/duel.html
-const ALLOWED_EMOTES = new Set(["laugh", "yawn", "turtle", "clown", "skull", "wave"]);
+// keep in step with TAUNTS in public/duel.html
+const ALLOWED_EMOTES = new Set(["slow", "lucky", "nice", "easy", "laugh", "yawn", "turtle", "clown"]);
 const EMOTE_COOLDOWN_MS = 1000;
 
 
