@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>pvpWordle — Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Clear+Sans:wght=400;700&family=Outfit:wght=300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Board, tiles, keyboard and taunts are copied from duel.html so both pages look the same */
+    :root {
+      --bg:             #000;
+      --panel:          #0b0b0b;
+      --border:         #1d1d1d;
+      --text:           #f4f0ea;
+      --muted:          #8b8781;
+      --green:          #538d4e;
+      --yellow:         #b59f3b;
+      --gray:           #3a3a3c;
+      --key-unused:     #818384;
+      --player-color:   #538d4e; /* your own arrow */
+      --opponent-color: #e63946; /* low-clock red, as in the duel */
+      --tile: 58px; --tile-gap: 5px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { min-height: 100%; margin: 0; }
+    html {
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      overscroll-behavior: none;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      overscroll-behavior: none;
+    }
+    input { -webkit-user-select: text; user-select: text; }
+
+    .shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
+      padding-top: max(18px, env(safe-area-inset-top));
+      padding-bottom: max(18px, env(safe-area-inset-bottom));
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 2px;
+    }
+    .brand {
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-size: 14px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand span { color: #fff; }
+    .top-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .you-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      min-width: 0; max-width: 220px;
+      color: var(--c, var(--text));
+      font-size: 14px; font-weight: 600;
+    }
+    .you-badge #you-badge-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .meta {
+      color: var(--muted);
+      font-family: monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 0 12px;
+      gap: 20px;
+      position: relative;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px; height: 1px;
+      margin: -1px; padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ---------- Lobby ---------- */
+    #lobby {
+      width: min(100%, 420px);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 18px;
+      animation: fadeIn 0.4s ease;
+    }
+    .lobby-head { text-align: center; }
+    .lobby-eyebrow { margin: 0 0 6px; }
+    .lobby-code {
+      margin: 0;
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+    }
+    .lobby-hint { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
+
+    .share { display: flex; gap: 8px; }
+    .share input {
+      flex: 1; min-width: 0;
+      height: 44px; padding: 0 12px;
+      border: 1px solid var(--border); border-radius: 8px;
+      background: var(--panel); color: var(--muted);
+      font-family: monospace; font-size: 12px;
+    }
+    .ghost-btn {
+      height: 44px; padding: 0 16px;
+      border: 1px solid #3a3a3a; border-radius: 8px;
+      background: #1c1c1d; color: var(--text);
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      cursor: pointer; white-space: nowrap;
+      transition: background .15s, border-color .15s;
+    }
+    .ghost-btn:hover { background: #262627; border-color: #4a4a4a; }
+
+    .name-field { display: flex; flex-direction: column; gap: 6px; }
+    .name-field span { color: var(--muted); font-size: 12px; font-weight: 500; }
+    .name-field input {
+      height: 46px; padding: 0 14px;
+      border: 1px solid #3a3a3a; border-radius: 8px;
+      background: var(--panel); color: var(--text);
+      font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 600; /* 16px: iOS won't zoom */
+    }
+    .name-field input:focus { outline: none; border-color: var(--green); }
+    .field-error { margin: -10px 0 0; min-height: 16px; color: var(--opponent-color); font-size: 12px; }
+
+    .lobby-players {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+      padding: 12px 14px;
+    }
+    .lobby-players-head {
+      display: flex; justify-content: space-between;
+      color: var(--muted); font-size: 12px; font-weight: 500;
+      margin-bottom: 8px;
+    }
+    #lobby-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+    #lobby-list li {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0;
+      border-top: 1px solid var(--border);
+      font-size: 15px; font-weight: 600;
+      transition: opacity .2s;
+    }
+    #lobby-list li:first-child { border-top: 0; }
+    #lobby-list li.away { opacity: .4; }
+    #lobby-list .lp-name { flex: 1; min-width: 0; color: var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag {
+      flex: none;
+      padding: 2px 6px; border-radius: 4px;
+      background: #1c1c1d; color: var(--muted);
+      font-family: monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .tag.host { color: var(--yellow); }
+
+    /* a small arrow in a player's colour (--c), pointing the way their board arrow does */
+    .tip {
+      flex: none;
+      width: 0; height: 0;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-right: 8px solid var(--c, var(--muted));
+    }
+    .tip.points-right { border-right: 0; border-left: 8px solid var(--c, var(--muted)); }
+
+    .play-btn {
+      align-self: center;
+      background: var(--green);
+      color: #fff;
+      border: none;
+      padding: 14px 44px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(83, 141, 78, 0.3);
+      transition: transform 0.2s, background 0.2s, box-shadow 0.2s, opacity .2s;
+    }
+    .play-btn:hover:not(:disabled) { background: #629e5c; transform: translateY(-2px); }
+    .play-btn:disabled { opacity: .35; cursor: default; box-shadow: none; }
+    .text-btn {
+      align-self: center;
+      background: none; border: 0; padding: 6px 10px;
+      color: var(--muted); font-family: 'Outfit', sans-serif; font-size: 13px;
+      text-decoration: underline; text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    .text-btn:hover { color: var(--text); }
+
+    /* ---------- Game ---------- */
+    #game-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      animation: fadeIn 0.4s ease;
+    }
+
+    /* Board in the middle with the clock above. No names beside it: every player is
+       just an arrow in their colour, yours and up to two others on the left, up to
+       three on the right. Names are in the lobby, the results and (yours) top right. */
+    .arena {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-areas: ". clock ." ". board .";
+      align-items: start;
+      column-gap: 72px; /* room for three arrows side by side on each side */
+      row-gap: 18px;
+      width: min(100%, 860px);
+    }
+    .board-section { grid-area: board; }
+
+    .match-clock {
+      grid-area: clock;
+      justify-self: center;
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-weight: 700;
+      font-size: 46px;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      transition: color .2s;
+    }
+    .match-clock.running { color: var(--text); }
+    .match-clock.low { color: var(--opponent-color); }
+    .match-clock.low.running { animation: clockPulse 1s ease-in-out infinite; }
+    @keyframes clockPulse { 50% { opacity: .55; } }
+    @media (prefers-reduced-motion: reduce) { .match-clock.low.running { animation: none; } }
+
+    /* One arrow per player, in that player's colour (--c). Left-side arrows point
+       right at the board, right-side ones point left. room.js sets left/right and top. */
+    .board-container { position: relative; }
+    .row-arrow {
+      position: absolute;
+      top: 0;
+      width: 0; height: 0;
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), left 0.3s ease, right 0.3s ease, opacity 0.3s ease;
+      will-change: transform;
+      z-index: 10;
+    }
+    .row-arrow.points-right { left: -24px; border-left: 11px solid var(--c, var(--player-color)); }
+    .row-arrow.points-left  { right: -24px; border-right: 11px solid var(--c, var(--opponent-color)); }
+    .row-arrow.away { opacity: .35; }
+    .row-arrow.hidden { opacity: 0; transform: scale(0.5); }
+
+    #game-board {
+      display: grid;
+      grid-template-rows: repeat(6, var(--tile));
+      gap: var(--tile-gap);
+      width: calc(5 * var(--tile) + 4 * var(--tile-gap));
+    }
+    .board-row { display: grid; grid-template-columns: repeat(5, var(--tile)); gap: var(--tile-gap); }
+    .tile { width: var(--tile); height: var(--tile); position: relative; }
+    .tile-inner { width: 100%; height: 100%; position: relative; }
+    .tile.flipping .tile-inner { animation: tileSquish 0.5s ease-in-out both; will-change: transform; }
+    @keyframes tileSquish {
+      0%   { transform: scaleY(1); }
+      50%  { transform: scaleY(0); }
+      100% { transform: scaleY(1); }
+    }
+    .tile-face, .tile-back {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: calc(var(--tile) * 0.55); font-weight: 700; text-transform: uppercase;
+      border-radius: 4px;
+    }
+    .tile-face { border: 2px solid var(--border); background: var(--bg); color: var(--text); }
+    .tile.has-letter .tile-face { border-color: #565758; }
+    .tile-back { opacity: 0; border: 2px solid transparent; }
+    .tile.correct .tile-back { background: var(--green);  border-color: var(--green);  color: #fff; }
+    .tile.present .tile-back { background: var(--yellow); border-color: var(--yellow); color: #fff; }
+    .tile.absent  .tile-back { background: var(--gray);   border-color: var(--gray);   color: #fff; }
+    .tile.revealed .tile-face { opacity: 0; }
+    .tile.revealed .tile-back { opacity: 1; }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-6px); }
+      40%     { transform: translateX(6px); }
+      60%     { transform: translateX(-4px); }
+      80%     { transform: translateX(4px); }
+    }
+    .tile.shake { animation: shake 0.4s ease; }
+
+    /* ---------- Keyboard + taunts ---------- */
+    #keyboard { width: 100%; max-width: 540px; display: flex; flex-direction: column; gap: 10px; }
+    .key-row { display: flex; justify-content: center; gap: 6px; }
+    .key-row.offset { padding: 0 calc((100% - 9 * 6px) / 20); }
+    .key {
+      flex: 1 1 0; min-width: 0;
+      height: 62px; padding: 0;
+      border: 1px solid var(--key-unused); background: var(--key-unused); color: #fff;
+      border-radius: 10px;
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 15px; font-weight: 700; text-transform: uppercase;
+      cursor: pointer;
+      -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .key.wide { flex: 1.6 1 0; font-size: 13px; }
+    .key[data-key="BACKSPACE"] { font-size: 22px; }
+    .key:active { filter: brightness(0.85); }
+    .key.correct { background: var(--green);  border-color: var(--green);  color: #fff; }
+    .key.present { background: var(--yellow); border-color: var(--yellow); color: #fff; }
+    .key.absent  { background: var(--gray); border-color: var(--gray); color: #fff; }
+
+    .taunts { display: flex; gap: 6px; margin-bottom: 4px; }
+    .taunt-row { display: grid; gap: 6px; }
+    .taunt-row.phrases { flex: 2.6 1 0; grid-template-columns: repeat(4, 1fr); }
+    .taunt-row.emojis  { flex: 1.6 1 0; grid-template-columns: repeat(4, 1fr); }
+    .taunt-btn {
+      min-width: 0; height: 42px; padding: 0 4px;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #1c1c1d;
+      color: var(--text);
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 13px; font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform .12s, opacity .2s, border-color .15s, background .15s;
+    }
+    .taunt-btn.emoji { font-size: 19px; line-height: 1; letter-spacing: 0; }
+    .taunt-btn:hover:not(:disabled) { border-color: #3a3a3a; background: #262627; }
+    .taunt-btn:active:not(:disabled) { transform: scale(.92); }
+    .taunt-btn:disabled { opacity: .3; cursor: default; }
+    .taunts.cooling .taunt-btn:not(:disabled) { opacity: .5; }
+
+    .emote-pop {
+      position: absolute;
+      bottom: 100%;
+      font-size: 40px;
+      line-height: 1;
+      pointer-events: none;
+      z-index: 30;
+      animation: emotePop 1.8s cubic-bezier(.2, .8, .3, 1) forwards;
+    }
+    /* taunts pop up just above the sender's arrow; room.js sets the position */
+    .board-container .emote-pop { bottom: auto; }
+    .board-container .emote-pop.phrase { background: var(--c); color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+    .emote-pop.phrase {
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--text);
+      color: var(--bg);
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 14px; font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      margin-bottom: 6px;
+    }
+    @keyframes emotePop {
+      0%   { opacity: 0; transform: translateY(14px) scale(.4) rotate(-12deg); }
+      14%  { opacity: 1; transform: translateY(-4px) scale(1.18) rotate(6deg); }
+      22%  { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+      70%  { opacity: 1; transform: translateY(-10px) scale(1); }
+      100% { opacity: 0; transform: translateY(-34px) scale(.9); }
+    }
+    @media (prefers-reduced-motion: reduce) { .emote-pop { animation-name: emoteFade; } }
+    @keyframes emoteFade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+    /* ---------- Results ---------- */
+    .results-dialog { max-height: 92dvh; overflow-y: auto; width: min(380px, 92vw) !important; }
+    .standings { list-style: none; margin: 0 0 22px; padding: 0; text-align: left; }
+    .standings li {
+      display: grid;
+      grid-template-columns: 34px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 0;
+      border-top: 1px solid var(--border);
+    }
+    .standings li:first-child { border-top: 0; }
+    .standings .place { font-family: monospace; font-size: 12px; color: var(--muted); }
+    .standings li.first .place { color: #8cc084; font-weight: 700; }
+    .standings .who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .standings .who-name {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 14px; font-weight: 600;
+      overflow: hidden; white-space: nowrap;
+    }
+    .standings .who-name span { overflow: hidden; text-overflow: ellipsis; }
+    .standings .who-sub { color: var(--muted); font-size: 11px; }
+    .standings .who-name span { color: var(--c); }
+    .mini-grid { display: grid; grid-template-columns: repeat(5, 9px); gap: 2px; }
+    .mini-grid i { width: 9px; height: 9px; border-radius: 2px; background: var(--gray); }
+    .mini-grid i.correct { background: var(--green); }
+    .mini-grid i.present { background: var(--yellow); }
+    .results-actions { display: flex; flex-direction: column; gap: 10px; }
+    .results-wait { margin: 0; color: var(--muted); font-size: 13px; }
+    .pvp-btn-minimal.secondary { background: #1c1c1d; color: var(--text); border: 1px solid #3a3a3a; }
+
+    /* ---------- Tablets and phones ---------- */
+    @media (max-width: 760px) {
+      .arena {
+        grid-template-areas: ". clock ." ". board .";
+        row-gap: 12px;
+        column-gap: 16px;
+        width: min(100%, 420px);
+      }
+      .board-section { justify-self: center; }
+      .match-clock { font-size: 32px; }
+      .emote-pop { font-size: 34px; }
+      .taunts { flex-direction: column; gap: 5px; margin-bottom: 2px; }
+      .taunt-row { gap: 5px; }
+    }
+
+    @media (max-width: 480px) {
+      /* a bit narrower than the duel: up to three arrows side by side on each side */
+      :root {
+        --tile-gap: 4px;
+        --tile: clamp(34px, min(calc((100vw - 110px) / 5), calc((100dvh - 405px) / 6)), 58px);
+      }
+      .shell {
+        padding: 8px;
+        padding-top: max(8px, env(safe-area-inset-top));
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+      }
+      .topbar { padding: 2px 2px; }
+      .top-right .meta { display: none; } /* phones: just your name up here */
+      .you-badge { max-width: 60vw; font-size: 13px; }
+      .arena { row-gap: 10px; }
+      .lobby-code { font-size: 28px; }
+      .taunt-btn { height: 30px; font-size: 12px; border-radius: 8px; }
+      .taunt-btn.emoji { height: 32px; font-size: 17px; }
+      .main { padding: 10px 0 0; gap: 10px; }
+      #game-content { gap: 12px; width: 100%; flex: 1; justify-content: space-between; }
+      .row-arrow { border-top-width: 6px; border-bottom-width: 6px; }
+      .row-arrow.points-right { border-left-width: 8px; }
+      .row-arrow.points-left { border-right-width: 8px; }
+      .tile-face, .tile-back { border-radius: 3px; }
+      #keyboard { max-width: 100%; gap: 9px; }
+      .key { height: 58px; font-size: 16px; border-radius: 8px; }
+      .key.wide { font-size: 12px; }
+    }
+
+    @media (max-width: 480px) and (max-height: 620px) {
+      :root { --tile: clamp(28px, min(calc((100vw - 110px) / 5), calc((100dvh - 405px) / 6)), 58px); }
+      .main { padding-top: 4px; }
+      #game-content { gap: 8px; }
+      .arena { row-gap: 8px; }
+      .match-clock { font-size: 26px; }
+      .taunts, .taunt-row { gap: 4px; }
+      .taunt-btn { height: 26px; font-size: 11px; }
+      .taunt-btn.emoji { height: 28px; font-size: 15px; }
+      #keyboard { gap: 7px; }
+      .key { height: 48px; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="/">pvp<span>wordle</span></a>
+    <div class="top-right">
+      <span class="meta" id="room-meta"></span>
+      <!-- your name in your colour: the same colour your arrow has on everyone's screen -->
+      <span class="you-badge" id="you-badge" hidden><span class="tip points-right"></span><span id="you-badge-name"></span></span>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Lobby: share the link, pick a name, host starts -->
+    <section id="lobby" aria-labelledby="lobby-code" hidden>
+      <div class="lobby-head">
+        <p class="meta lobby-eyebrow">Room</p>
+        <h1 class="lobby-code" id="lobby-code"></h1>
+      </div>
+
+      <div class="share">
+        <input id="share-link" type="text" readonly aria-label="Room link">
+        <button id="copy-link" class="ghost-btn" type="button">Copy link</button>
+      </div>
+      <p class="lobby-hint">Send the link to up to five friends. Everyone races the same word.</p>
+
+      <label class="name-field">
+        <span>Your name</span>
+        <input id="name-input" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      </label>
+      <p id="name-error" class="field-error" role="alert"></p>
+
+      <div class="lobby-players">
+        <div class="lobby-players-head"><span>Players</span><span id="player-count"></span></div>
+        <ul id="lobby-list" aria-live="polite"></ul>
+      </div>
+
+      <button id="start-btn" class="play-btn" type="button" hidden>Start</button>
+      <p id="lobby-wait" class="lobby-hint" role="status"></p>
+      <button id="leave-btn" class="text-btn" type="button">Leave room</button>
+    </section>
+
+    <!-- Round: your board with everyone's arrows -->
+    <div id="game-content" hidden>
+      <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+
+      <div class="arena">
+        <div class="match-clock" id="match-clock" role="timer" aria-label="Time left">8:00</div>
+
+        <section class="board-section" aria-label="Wordle board">
+          <div class="board-container">
+            <div id="player-arrow" class="row-arrow points-right" aria-hidden="true" title="Your row"></div>
+            <div id="game-board" role="grid" aria-readonly="true"></div>
+          </div>
+        </section>
+
+      </div>
+
+      <div id="keyboard" role="group" aria-label="Virtual keyboard">
+        <div class="taunts" id="taunts" role="group" aria-label="Taunt the others">
+          <div class="taunt-row phrases"></div>
+          <div class="taunt-row emojis"></div>
+        </div>
+        <div class="key-row">
+          <button class="key" data-key="Q" type="button">Q</button>
+          <button class="key" data-key="W" type="button">W</button>
+          <button class="key" data-key="E" type="button">E</button>
+          <button class="key" data-key="R" type="button">R</button>
+          <button class="key" data-key="T" type="button">T</button>
+          <button class="key" data-key="Y" type="button">Y</button>
+          <button class="key" data-key="U" type="button">U</button>
+          <button class="key" data-key="I" type="button">I</button>
+          <button class="key" data-key="O" type="button">O</button>
+          <button class="key" data-key="P" type="button">P</button>
+        </div>
+        <div class="key-row offset">
+          <button class="key" data-key="A" type="button">A</button>
+          <button class="key" data-key="S" type="button">S</button>
+          <button class="key" data-key="D" type="button">D</button>
+          <button class="key" data-key="F" type="button">F</button>
+          <button class="key" data-key="G" type="button">G</button>
+          <button class="key" data-key="H" type="button">H</button>
+          <button class="key" data-key="J" type="button">J</button>
+          <button class="key" data-key="K" type="button">K</button>
+          <button class="key" data-key="L" type="button">L</button>
+        </div>
+        <div class="key-row">
+          <button class="key wide" data-key="ENTER" type="button">Enter</button>
+          <button class="key"      data-key="Z" type="button">Z</button>
+          <button class="key"      data-key="X" type="button">X</button>
+          <button class="key"      data-key="C" type="button">C</button>
+          <button class="key"      data-key="V" type="button">V</button>
+          <button class="key"      data-key="B" type="button">B</button>
+          <button class="key"      data-key="N" type="button">N</button>
+          <button class="key"      data-key="M" type="button">M</button>
+          <button class="key wide" data-key="BACKSPACE" type="button" aria-label="Backspace">⌫</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/duelDynamicUi.js"></script>
+<script src="/room.js"></script>
+</body>
+</html>

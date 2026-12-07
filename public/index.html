@@ -104,6 +104,31 @@
     }
     .play-btn:active { transform: translateY(0); }
 
+    /* Play with friends: the same pill as Play, in Wordle yellow */
+    .friends-btn {
+      margin-top: -6px;
+      background: var(--yellow);
+      color: #fff;
+      border: none;
+      padding: 14px 36px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(181, 159, 59, 0.3);
+      transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+    .friends-btn:hover {
+      background: #c4ad47;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(181, 159, 59, 0.4);
+    }
+    .friends-btn:active { transform: translateY(0); }
+    .friends-btn small { font-size: 13px; font-weight: 600; letter-spacing: 0.5px; opacity: 0.85; }
+
     /* ---------- Start screen: what the game is ---------- */
     #start-screen { width: min(100%, 760px); gap: 0; }
 
@@ -400,6 +425,7 @@
         </h1>
         <p class="tagline">Race a live opponent to the same word.</p>
         <button class="play-btn" id="play-button" type="button">Play</button>
+        <button class="friends-btn" id="room-button" type="button">Play with friends <small>· 2–6</small></button>
         <p id="busy-note" role="status" hidden>You're already in a game in another tab. Check there.</p>
       </section>
 
@@ -479,6 +505,24 @@
     tabPresence.setBusy(true);
     showScreen('queue-screen');
     socket.emit('matchmaking:anon:join');
+  });
+
+  // Make a room and go to it; the creator is its host. The link is shared from there.
+  let creatingRoom = false;
+  document.getElementById('room-button').addEventListener('click', async () => {
+    if (queuing || creatingRoom) return;
+    creatingRoom = true;
+    showNote('');
+    try {
+      let res = await fetch('/api/rooms', { method: 'POST' });
+      let data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.msg || `HTTP ${res.status}`);
+      window.location.href = `/room/${data.code}`;
+    } catch (err) {
+      console.error('Could not create a room:', err);
+      showNote("Couldn't create a room. Try again.");
+      creatingRoom = false;
+    }
   });
 
   socket.on('connect_error', (err) => {

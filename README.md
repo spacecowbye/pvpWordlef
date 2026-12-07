@@ -77,6 +77,12 @@ Notes:
 
 Full event list and payloads: `notes_to_self/Sockets.md`.
 
+## Rooms with friends (2–6 players)
+
+**Play with friends** on the home page calls `POST /api/rooms` and opens `/room/:code`. The first person in is the host, and everyone else joins from the shared link. In the lobby, players pick their names, and the host presses Start once at least two are connected. Everyone races the same word. You see your own board with the usual flips. Each other player is just an arrow beside your board in their colour, with no names, letters or colours shown. That colour is theirs on every screen: their name in the lobby and results, and their text taunts, which pop up above their arrow. The round ends when everyone has solved it or used up their guesses, or the 8-minute clock runs out. Players are placed in the order they solved. The results show everyone's colour grid, and the host can start another round.
+
+Code: `src/party/partyManager.js` (game logic), `src/sockets/partySockets.js` (events, listed at the top), `public/room.html` + `public/room.js`. Rooms are separate from the duel code.
+
 ## Project layout
 
 ```

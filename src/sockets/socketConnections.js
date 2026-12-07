@@ -4,6 +4,8 @@ import  userService  from "../services/userService.js";
 import { matchmakingEvents } from "../services/matchmakingService.js";
 import roomManager from "../game/roomManager.js";
 import gameManager, { gameManagerEvents } from "../game/gameManager.js";
+import { ALLOWED_EMOTES, EMOTE_COOLDOWN_MS } from "../utils/emotes.js";
+import { registerPartyBroadcasts, registerPartySocketHandlers } from "./partySockets.js";
 
 
 // TODO -> flow should be event recieved here, triggers and event to go to roomManager.js api
@@ -12,13 +14,12 @@ import gameManager, { gameManagerEvents } from "../game/gameManager.js";
 const filepath = import.meta.url;
 const logger = new Logger(filepath);
 
-// keep in step with TAUNTS in public/duel.html
-const ALLOWED_EMOTES = new Set(["slow", "lucky", "nice", "easy", "laugh", "yawn", "turtle", "clown"]);
-const EMOTE_COOLDOWN_MS = 1000;
-
 
 export const registerSocketHandlers = (io) => {
     //socket middleware handling
+
+    // multiplayer rooms (/room/:code) live in partySockets.js
+    registerPartyBroadcasts(io);
 
 
     matchmakingEvents.on("matchmaking:anon:queued",(payload) => {
@@ -103,7 +104,8 @@ export const registerSocketHandlers = (io) => {
 
     io.on("connection",(socket) => {
         logger.info(`A new connection recieved from socket ${socket.id} `)
-        
+        registerPartySocketHandlers(socket);
+
         socket.on("duel:anon:joinRoom",(payload) => {
             logger.info(`Somebody wants to join a duel`);
             const {room_id , user_id } = payload; 
