@@ -118,16 +118,40 @@ function forceReconnect(){
   socket.connect();
 }
 
+// The ack only says the guess arrived. The answer (guess_result, invalidGuess, ...)
+// goes to whichever socket the server has stored for this player, and if that is
+// not this one it never comes, leaving input locked for good. So if no answer
+// comes in time, reconnect: RESUME redraws the board and unlocks input, and puts
+// the guess back to resend if the server never recorded it.
+const REPLY_TIMEOUT_MS = 8000;
+let replyWatchdog = null;
+
+function replyArrived(){
+  clearTimeout(replyWatchdog);
+  replyWatchdog = null;
+}
+
 function submitGuessToServer(attemptedGuess){
   console.log(`Submitting ${attemptedGuess} to server`);
+  replyArrived();
+  replyWatchdog = setTimeout(() => {
+    replyWatchdog = null;
+    if (socket.connected) forceReconnect();
+  }, REPLY_TIMEOUT_MS);
+
   socket.timeout(ACK_TIMEOUT_MS).emit(`duel:anon:SUBMIT_GUESS`,{
       "room_id" : room_id,
       "user_id" : user_id,
       "attemptedGuess" : attemptedGuess
-  }, (err) => {
-    if (err && socket.connected) forceReconnect();
+  }, (err, res) => {
+    // rejoin: this socket doesn't hold our seat on the server, so it would never get the answer
+    if ((err || res?.rejoin) && socket.connected) forceReconnect();
   });
 }
+
+// Any of these answers the guess (game_over can replace guess_result if the game already ended)
+["duel:anon:guess_result", "duel:anon:invalidGuess", "duel:anon:UNEXPECED_BEHAVIOIR",
+ "duel:anon:game_over", "duel:anon:RESUME", "disconnect"].forEach(event => socket.on(event, replyArrived));
 
 // Coming back to the tab: check the connection before the player starts typing
 document.addEventListener("visibilitychange", () => {

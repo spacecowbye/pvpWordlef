@@ -152,46 +152,76 @@
 <script>
     let socket = io();
     let queuing = false;
+    let matched = false; // leaving for /duel: the home socket closing then is expected
+
     socket.on('connect', () => {
       console.log('Connected:', socket.id);
     });
+
   function showScreen(id) {
     document.getElementById('start-screen').style.display = 'none';
     document.getElementById('queue-screen').style.display = 'none';
     document.getElementById(id).style.display = 'flex';
   }
 
+  // One line under Play: why we're back on the start screen (or empty to hide it)
+  function showNote(text) {
+    let note = document.getElementById('busy-note');
+    note.textContent = text;
+    note.hidden = !text;
+  }
+
+  // Stop searching and go back to Play
+  function leaveQueue(note) {
+    queuing = false;
+    tabPresence.setBusy(false);
+    showScreen('start-screen');
+    showNote(note);
+  }
+
   document.getElementById('play-button').addEventListener('click', async () => {
     if (queuing) return;
+    // set before the await below (up to 300ms): a second tap in that window would
+    // otherwise queue a second player from this same tab
+    queuing = true;
 
     // Another tab is already queued or in a duel: don't start a second match
     if (await tabPresence.isOtherTabBusy()) {
-      document.getElementById('busy-note').hidden = false;
+      queuing = false;
+      showNote("You're already in a game in another tab. Check there.");
       return;
     }
-    document.getElementById('busy-note').hidden = true;
+    showNote('');
 
-    queuing = true;
     tabPresence.setBusy(true);
     showScreen('queue-screen');
-    
     socket.emit('matchmaking:anon:join');
-    socket.on('connect_error', (err) => {
-      console.error('Socket connection failed:', err.message);
-      queuing = false;
-      tabPresence.setBusy(false);
-      showScreen('start-screen');
-    });
+  });
 
-    socket.on('matchmaking:anon:queued', (payload) => {
-      console.log("User has been succesfully added to anonymous matchmaking queue.")
-      localStorage.setItem('user_id', payload.user_id);
-    });
+  socket.on('connect_error', (err) => {
+    console.error('Socket connection failed:', err.message);
+    if (queuing) leaveQueue("Couldn't reach the server. Try again.");
+  });
 
-    socket.on('matchmaking:anon:matched', ( room_id ) => {
-      localStorage.setItem("room_id",room_id);
-      window.location.href = `/duel/${room_id}`;
-    });
+  // The server takes us out of the queue when this socket drops, so the search is over
+  socket.on('disconnect', () => {
+    if (queuing && !matched) leaveQueue('Connection lost. Tap Play to search again.');
+  });
+
+  socket.on('matchmaking:anon:queued', (payload) => {
+    console.log("User has been succesfully added to anonymous matchmaking queue.")
+    localStorage.setItem('user_id', payload.user_id);
+  });
+
+  // Nobody was found within the server's queue time limit (2 minutes)
+  socket.on('matchmaking:anon:expired', () => {
+    if (queuing) leaveQueue('No opponent found. Try again.');
+  });
+
+  socket.on('matchmaking:anon:matched', ( room_id ) => {
+    matched = true;
+    localStorage.setItem("room_id",room_id);
+    window.location.href = `/duel/${room_id}`;
   });
 </script>
 </body>

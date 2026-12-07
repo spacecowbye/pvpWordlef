@@ -2,6 +2,7 @@ import { Logger } from "../utils/logger.js"
 import roomManager from "../game/roomManager.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { sendPage } from "../utils/pageVersioning.js";
 
 const filename = import.meta.url; 
 const logger = new Logger(filename);
@@ -28,7 +29,11 @@ export const gameController = async(req,res) => {
 }
 
 export const serveDuelUI = (req, res) => {
-    const duelPath = path.join(__dirname, "../../public/duel.html");
     logger.info(`Serving duel.html file to client`);
-    res.sendFile(duelPath);
+    sendPage(res, "duel.html");
+};
+
+// home page; goes through sendPage (not express.static) so its script URLs are versioned
+export const serveHomeUI = (req, res) => {
+    sendPage(res, "index.html");
 };

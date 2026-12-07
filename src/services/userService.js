@@ -52,6 +52,11 @@ class UserService {
         }
       
     }
+    // Forget a player who never got into a room (left the queue or timed out in it)
+    removeAnonymousPlayer(user_id){
+        this.userIdToSocketMap.delete(user_id);
+        this.userIdToAnonymousUserMap.delete(user_id);
+    }
     verifyUser(user_id){
         if(this.userIdToAnonymousUserMap.get(user_id)){
             logger.info(`User ${user_id} exists and is verified by the server`);

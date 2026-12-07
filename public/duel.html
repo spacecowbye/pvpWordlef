@@ -763,7 +763,9 @@ function shakeCurrentRow() {
 }
 
 function submitGuess() {
-  if (gameOver) return;
+  // A guess is already on its way. currentGuess is empty by now while its letters
+  // are still on screen, so without this a second tap said "Not enough letters".
+  if (gameOver || waitingForServer) return;
   if (currentGuess.length !== 5) { setStatus('Not enough letters.'); shakeCurrentRow(); return; }
   lastSubmittedGuess = currentGuess;
   submitGuessToServer(currentGuess);

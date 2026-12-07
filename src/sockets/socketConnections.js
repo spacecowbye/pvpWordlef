@@ -1,5 +1,5 @@
 import { Logger } from "../utils/logger.js"
-import { addToAnonMatchmakingQueue } from "../services/matchmakingService.js";
+import { addToAnonMatchmakingQueue, removeFromAnonMatchmakingQueue } from "../services/matchmakingService.js";
 import  userService  from "../services/userService.js";
 import { matchmakingEvents } from "../services/matchmakingService.js";
 import roomManager from "../game/roomManager.js";
@@ -42,8 +42,16 @@ export const registerSocketHandlers = (io) => {
                 const user_id_playerB = players[1];
                 const socketA = userService.getSocketForAnonymousPlayer(user_id_playerA);
                 const socketB = userService.getSocketForAnonymousPlayer(user_id_playerB);
-                socketA.emit("matchmaking:anon:matched",room_id);
-                socketB.emit("matchmaking:anon:matched",room_id);
+                socketA?.emit("matchmaking:anon:matched",room_id);
+                socketB?.emit("matchmaking:anon:matched",room_id);
+    })
+
+    // waited QUEUE_MAX_AGE_MS without a match: already out of the queue, tell the page
+    matchmakingEvents.on("matchmaking:anon:expired",({ user_id }) => {
+        const userSocket = userService.getSocketForAnonymousPlayer(user_id);
+        userSocket?.emit(`matchmaking:anon:expired`);
+        if(userSocket) delete userSocket.data.queued_user_id;
+        userService.removeAnonymousPlayer(user_id);
     })
 
     // handle all future gameManagerEvents here
@@ -177,10 +185,23 @@ export const registerSocketHandlers = (io) => {
 
         })
         socket.on("duel:anon:SUBMIT_GUESS",(payload, ack) => {
+            const reply = typeof ack === "function" ? ack : () => {};
+            const {room_id , user_id , attemptedGuess } = payload ?? {};
+
+            // The answer goes to the socket stored for this player on join, not to this
+            // one. If they differ (this socket never joined, or an older one still holds
+            // the seat) the answer would be lost and the client would wait forever,
+            // so tell it to reconnect and rejoin instead.
+            const seatSocket = user_id ? userService.userIdToSocketMap.get(user_id) : undefined;
+            if(seatSocket && seatSocket !== socket){
+                logger.warn(`Guess from ${user_id} on socket ${socket.id}, but socket ${seatSocket.id} holds their seat; asking the client to rejoin`);
+                reply({ rejoin : true });
+                return;
+            }
+
             // tell the client its guess arrived; without this it can't tell a live socket
             // from one that died while the tab was frozen (iOS background tabs)
-            if(typeof ack === "function") ack();
-            const {room_id , user_id , attemptedGuess } = payload ?? {}; 
+            reply();
             let verified_room_id = roomManager.verifyRoom(room_id);
             if(!verified_room_id){
                 socket.emit(`duel:anon:INVALID_ARGUEMENTS`);
@@ -225,14 +246,30 @@ export const registerSocketHandlers = (io) => {
 
         socket.on("matchmaking:anon:join",async() => {
             const anonymousPlayer = userService.createAnonymousPlayer(socket);
+            // remembered so a disconnect before a match can take them back out of the queue
+            socket.data.queued_user_id = anonymousPlayer.user_id;
             await addToAnonMatchmakingQueue(anonymousPlayer);
             logger.info(`Successfully joined the anonymous matchmaking queue with user_id : ${anonymousPlayer.user_id}`);
         })
 
-        socket.on("disconnect",(reason) => {
-            // #TODO 
-            // if a queued socket is disconnected then remove it from the matchmaking queuue, remove it from socket mapping
+        socket.on("disconnect",async(reason) => {
             logger.info(`Socket ${socket.id} has disconnected. Reason: ${reason}`);
+
+            // Home page closed while still searching: take them out of the queue.
+            // A matched player's home socket also closes (the page moves to /duel), so
+            // only someone with no room yet is removed.
+            const queued_user_id = socket.data.queued_user_id;
+            if(queued_user_id && !roomManager.userIdToRoomMapping.has(queued_user_id)){
+                try{
+                    if(await removeFromAnonMatchmakingQueue(queued_user_id)){
+                        userService.removeAnonymousPlayer(queued_user_id);
+                    }
+                }catch(err){
+                    logger.error(`Could not remove ${queued_user_id} from the queue: ${err}`);
+                }
+                return;
+            }
+
             // a seated duel player leaving an unfinished game gets ABANDON_GRACE_MS to come back
             const { user_id, room_id } = socket.data;
             if(!user_id || !room_id){

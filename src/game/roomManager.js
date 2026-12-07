@@ -2,7 +2,7 @@ import { Room } from "../classes/Room.js";
 import userService from "../services/userService.js";
 import { Logger } from "../utils/logger.js";
 import { dumpToDebugFile, generateRoomId } from "../utils/randomUtils.js";
-import gameManager from "./gameManager.js";
+import gameManager, { gameManagerEvents } from "./gameManager.js";
 import { generateUsernameExcept } from "../utils/usernameUtils.js";
 
 const filename = import.meta.url;
@@ -10,6 +10,9 @@ const logger = new Logger(filename);
 
 // How long a player whose duel socket dropped has to come back before they forfeit
 export const ABANDON_GRACE_MS = 20_000;
+// How long both matched players have to open the duel page. A player whose home page
+// died between "matched" and the duel page never arrives, and the other would wait forever.
+export const JOIN_TIMEOUT_MS = 30_000;
 
 class RoomManager{
     constructor(){
@@ -51,6 +54,8 @@ class RoomManager{
         this.roomIdToRoomMapping.set(room_id,room);
         this.userIdToRoomMapping.set(playerA.user_id,room_id);
         this.userIdToRoomMapping.set(playerB.user_id,room_id);
+
+        room.joinTimer = setTimeout(() => this.handleJoinTimeout(room_id), JOIN_TIMEOUT_MS);
 
         return room;
     }
@@ -175,6 +180,9 @@ class RoomManager{
         if(!room || !player || player.connected){
             return;
         }
+        if(room.abandoned_by){
+            return; // already settled, e.g. the opponent never showed up
+        }
         player.abandonTimer = null;
         if(gameManager.roomIdToGameStateMap.has(room_id)){
             gameManager.endGameByAbandon(room_id, user_id); // no-op if already finished
@@ -182,6 +190,45 @@ class RoomManager{
         }
         room.abandoned_by = user_id;
         logger.info(`${user_id} abandoned room ${room_id} before it started`);
+    }
+
+    // JOIN_TIMEOUT_MS after the match and the game still hasn't started: someone never came.
+    handleJoinTimeout(room_id){
+        const room = this.roomIdToRoomMapping.get(room_id);
+        if(!room){
+            return;
+        }
+        room.joinTimer = null;
+        if(gameManager.roomIdToGameStateMap.has(room_id) || room.abandoned_by){
+            return; // started in time, or already settled by a pre-start disconnect
+        }
+        const joinedIds = room.players.map(p => p.user_id);
+        const missingIds = room.expectedPlayers.map(p => p.user_id).filter(id => !joinedIds.includes(id));
+
+        if(joinedIds.length === 0){
+            // Nobody came: drop the room. A very late arrival gets INVALID_ARGUEMENTS and goes home.
+            logger.info(`Nobody joined room ${room_id} within ${JOIN_TIMEOUT_MS / 1000}s, removing it`);
+            this.roomIdToRoomMapping.delete(room_id);
+            for(const id of missingIds){
+                this.userIdToRoomMapping.delete(id);
+                userService.removeAnonymousPlayer(id);
+            }
+            return;
+        }
+
+        // One player is waiting: the no-show forfeits, the same as leaving before the start.
+        // handleJoinRoom then answers a late arrival (or the waiter reconnecting) with GAME_OVER.
+        const noShow = missingIds[0];
+        room.abandoned_by = noShow;
+        logger.info(`${noShow} never joined room ${room_id} within ${JOIN_TIMEOUT_MS / 1000}s, ${joinedIds[0]} wins by forfeit`);
+        // same event as a finished game, so the waiting player gets the usual result dialog
+        gameManagerEvents.emit(`duel:anon:game_over`, {
+            room_id,
+            winner_user_id : joinedIds[0],
+            reason : "abandoned",
+            answer : null, // the game never started, so there is no word to show
+            player_user_ids : joinedIds,
+        });
     }
 
     handleJoinRoom(room_id , user_id, socket){
@@ -261,6 +308,8 @@ class RoomManager{
                     this.addPlayerToRoom(verified_room_id,verifiedAnonymousUser);
                     logger.info(`${user_id} has joined room ${room_id} as a player`);
                     socket.join(verified_room_id);
+                    clearTimeout(room.joinTimer);
+                    room.joinTimer = null;
                     gameManager.startGame(room);
                     return { msg :"READY_PLAYER_TWO" };
                  
