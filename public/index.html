@@ -225,13 +225,13 @@
     .p1 {
       color: var(--green);
       transform: rotate(-4deg);
-      margin-right: -0.14em;
+      margin-right: 0.1em; /* a little air so the badge doesn't hide the r */
       animation: faceOffLeft .55s cubic-bezier(.3, 1.6, .5, 1) both;
     }
     .p2 {
       color: var(--red);
       transform: rotate(4deg);
-      margin-left: -0.14em;
+      margin-left: 0.1em;  /* ...or the p */
       animation: faceOffRight .55s cubic-bezier(.3, 1.6, .5, 1) both;
     }
     /* sits on top of both words; the ring in the page colour cuts them like a gap */
@@ -240,13 +240,14 @@
       z-index: 1;
       display: grid;
       place-items: center;
-      width: 1.05em;
-      height: 1.05em;
+      flex: none;
+      width: 1.7em;  /* in the badge's own (smaller) font size: "vs" fits inside */
+      height: 1.7em;
       border-radius: 50%;
       background: var(--text);
       color: #000;
-      box-shadow: 0 0 0 0.11em var(--bg);
-      font-size: 0.5em;
+      box-shadow: 0 0 0 0.16em var(--bg);
+      font-size: 0.36em;
       font-weight: 700;
       letter-spacing: 0;
       text-transform: lowercase;
