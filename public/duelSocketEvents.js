@@ -36,7 +36,6 @@ socket.on("duel:anon:NO_SUCH_ROOM", () => {
 
 // 3. Handle Player 1 waiting state
 socket.on("duel:anon:READY_PLAYER_ONE", () => {
-  showToast("Waiting for an opponent to join...", 2000);
   window.dispatchEvent(new CustomEvent(`duel:anon:waiting`));
   // Optional: Update local state / render "Waiting" spinner in your game UI
 });

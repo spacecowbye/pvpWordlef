@@ -76,9 +76,9 @@
     }
     .brand span { color: #fff; }
 
-    /* Taunt panel: phrases on top, emojis below. Desktop: left of the board under
-       your name. Phones: a full-width strip between the board and the keyboard.
-       Built from TAUNTS in the script below. */
+    /* Taunts are the keyboard's top row (built from TAUNTS in the script below).
+       Desktop: one row, phrases then emojis, shaped like keys.
+       Phones: two rows, phrases above emojis. */
     .you-side {
       grid-area: you;
       justify-self: end;
@@ -87,21 +87,20 @@
       align-items: flex-end;
       gap: 28px;
     }
-    /* Desktop: both names line up level with the top row of the board.
-       (Centring would put yours higher, since the taunts sit under it.) */
+    /* Desktop: both names line up level with the top row of the board */
     @media (min-width: 761px) {
       .you-side, .player-card.opp { align-self: start; padding-top: 6px; }
     }
-    .taunts { display: flex; flex-direction: column; gap: 6px; width: 196px; }
+    .taunts { display: flex; gap: 6px; margin-bottom: 4px; } /* a little apart from the letters */
     .taunt-row { display: grid; gap: 6px; }
-    .taunt-row.phrases { grid-template-columns: repeat(2, 1fr); }
-    .taunt-row.emojis  { grid-template-columns: repeat(4, 1fr); }
+    .taunt-row.phrases { flex: 2.6 1 0; grid-template-columns: repeat(4, 1fr); }
+    .taunt-row.emojis  { flex: 1.6 1 0; grid-template-columns: repeat(4, 1fr); }
     .taunt-btn {
-      min-width: 0; height: 34px; padding: 0 6px;
+      min-width: 0; height: 42px; padding: 0 4px;
       display: flex; align-items: center; justify-content: center;
       border: 1px solid var(--border);
-      border-radius: 9px;
-      background: var(--panel);
+      border-radius: 10px; /* same as .key */
+      background: #1c1c1d;
       color: var(--text);
       font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
       font-size: 13px; font-weight: 700;
@@ -110,8 +109,8 @@
       touch-action: manipulation;
       transition: transform .12s, opacity .2s, border-color .15s, background .15s;
     }
-    .taunt-btn.emoji { height: 38px; font-size: 19px; line-height: 1; letter-spacing: 0; }
-    .taunt-btn:hover:not(:disabled) { border-color: #3a3a3a; background: #141414; }
+    .taunt-btn.emoji { font-size: 19px; line-height: 1; letter-spacing: 0; }
+    .taunt-btn:hover:not(:disabled) { border-color: #3a3a3a; background: #262627; }
     .taunt-btn:active:not(:disabled) { transform: scale(.92); }
     .taunt-btn:disabled { opacity: .3; cursor: default; }
     .taunts.cooling .taunt-btn:not(:disabled) { opacity: .5; }
@@ -198,15 +197,16 @@
       animation: fadeIn 0.4s ease;
     }
 
-    #status {
-      min-height: 18px;
-      color: var(--muted);
-      font-size: 12px;
-      font-family: monospace;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      text-align: center;
-      margin: 0;
+    /* Status text for screen readers only: it takes no room, the keyboard gets it.
+       Anything the player must see is shown as a toast instead. */
+    .sr-only {
+      position: absolute;
+      width: 1px; height: 1px;
+      margin: -1px; padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     /* Board in the middle, a name card on each side (you left, opponent right, like the arrows) */
@@ -273,7 +273,7 @@
     @media (max-width: 760px) {
       .arena {
         grid-template-columns: 1fr auto 1fr;
-        grid-template-areas: "you clock opp" "board board board" "taunts taunts taunts";
+        grid-template-areas: "you clock opp" "board board board";
         align-items: end; /* names line up at the bottom even if one wraps */
         row-gap: 14px;
         column-gap: 16px;
@@ -292,10 +292,8 @@
       .player-card.you .emote-pop { right: auto; left: var(--jitter, 0px); }
       .player-card.opp .emote-pop { left: auto; right: var(--jitter, 0px); }
       .you-side { display: contents; }
-      .taunts { grid-area: taunts; width: 100%; gap: 5px; }
+      .taunts { flex-direction: column; gap: 5px; margin-bottom: 2px; }
       .taunt-row { gap: 5px; }
-      .taunt-row.phrases { grid-template-columns: repeat(4, 1fr); }
-      .taunt-row.emojis  { grid-template-columns: repeat(4, 1fr); }
     }
 
     /* Container holding board & dynamic player/opponent arrows */
@@ -420,15 +418,15 @@
 
     /* Keys stretch to fill the row, so they're as wide as the screen allows */
     #keyboard {
-      width: 100%; max-width: 520px;
-      display: flex; flex-direction: column; gap: 8px;
+      width: 100%; max-width: 540px;
+      display: flex; flex-direction: column; gap: 10px;
     }
     .key-row { display: flex; justify-content: center; gap: 6px; }
     /* Middle row is a half key narrower on each side, like a real keyboard */
     .key-row.offset { padding: 0 calc((100% - 9 * 6px) / 20); }
     .key {
       flex: 1 1 0; min-width: 0;
-      height: 60px; padding: 0;
+      height: 62px; padding: 0;
       border: 1px solid var(--key-unused); background: var(--key-unused); color: #fff;
       border-radius: 10px;
       font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
@@ -447,13 +445,6 @@
     .key.present { background: var(--yellow); border-color: var(--yellow); color: #fff; }
     .key.absent  { background: var(--gray); border-color: var(--gray); color: #fff; }
 
-    .footer {
-      margin-top: 8px;
-      color: var(--muted);
-      font-size: 11px; font-family: monospace;
-      text-align: center; letter-spacing: 0.06em;
-      text-transform: uppercase; min-height: 18px;
-    }
 
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(8px); }
@@ -481,13 +472,12 @@
       .player-arrow { left: -18px; border-left-width: 8px; }
       .opponent-arrow { right: -18px; border-right-width: 8px; }
       .tile-face, .tile-back { border-radius: 3px; }
-      #keyboard { max-width: 100%; gap: 7px; }
-      .key-row { gap: 5px; }
-      .key-row.offset { padding: 0 calc((100% - 9 * 5px) / 20); }
-      .key { height: 56px; font-size: 15px; border-radius: 7px; }
+      #keyboard { max-width: 100%; gap: 9px; }
+      .key-row { gap: 6px; }
+      .key-row.offset { padding: 0 calc((100% - 9 * 6px) / 20); }
+      .key { height: 58px; font-size: 16px; border-radius: 8px; }
       .key.wide { font-size: 12px; }
       .key[data-key="BACKSPACE"] { font-size: 22px; }
-      .footer { margin-top: 0; min-height: 14px; }
     }
 
     /* Short phones (e.g. iPhone SE with Safari's bars): tighten everything so the
@@ -501,8 +491,8 @@
       .taunts, .taunt-row { gap: 4px; }
       .taunt-btn { height: 26px; font-size: 11px; }
       .taunt-btn.emoji { height: 28px; font-size: 15px; }
-      #keyboard { gap: 5px; }
-      .key { height: 44px; }
+      #keyboard { gap: 7px; }
+      .key { height: 48px; }
     }
   </style>
 </head>
@@ -514,7 +504,7 @@
 
   <main class="main">
     <div id="game-content">
-      <p id="status" role="status" aria-live="polite">Guess the word.</p>
+      <p id="status" class="sr-only" role="status" aria-live="polite"></p>
 
       <div class="arena">
       <div class="match-clock" id="match-clock" role="timer" aria-label="Time left">8:00</div>
@@ -524,10 +514,6 @@
           <span class="card-label">You</span>
           <span class="card-name pending" id="you-name">&nbsp;</span>
         </aside>
-        <div class="taunts" id="taunts" role="group" aria-label="Taunt your opponent">
-          <div class="taunt-row phrases"></div>
-          <div class="taunt-row emojis"></div>
-        </div>
       </div>
 
       <section class="board-section" aria-label="Wordle board">
@@ -590,6 +576,11 @@
       </div>
 
       <div id="keyboard" role="group" aria-label="Virtual keyboard">
+        <!-- taunts sit on the keyboard as its top row; their buttons carry data-emote, not data-key -->
+        <div class="taunts" id="taunts" role="group" aria-label="Taunt your opponent">
+          <div class="taunt-row phrases"></div>
+          <div class="taunt-row emojis"></div>
+        </div>
         <div class="key-row">
           <button class="key" data-key="Q" type="button">Q</button>
           <button class="key" data-key="W" type="button">W</button>
@@ -626,7 +617,6 @@
         </div>
       </div>
 
-      <p class="footer" id="footer" aria-live="polite"></p>
     </div>
   </main>
 </div>
@@ -688,7 +678,6 @@ function getTile(row, col) {
   return document.getElementById(`tile-${row + 1}-${col + 1}`);
 }
 function setStatus(msg) { document.getElementById('status').textContent = msg; }
-function setFooter(msg) { document.getElementById('footer').textContent = msg; }
 
 // Base arrow positioning function
 function updateArrow(arrowId, rowIndex) {
@@ -766,7 +755,12 @@ function submitGuess() {
   // A guess is already on its way. currentGuess is empty by now while its letters
   // are still on screen, so without this a second tap said "Not enough letters".
   if (gameOver || waitingForServer) return;
-  if (currentGuess.length !== 5) { setStatus('Not enough letters.'); shakeCurrentRow(); return; }
+  if (currentGuess.length !== 5) {
+    setStatus('Not enough letters.');
+    shakeCurrentRow();
+    showBoardToast('Not enough letters', currentRow);
+    return;
+  }
   lastSubmittedGuess = currentGuess;
   submitGuessToServer(currentGuess);
   currentGuess="";
@@ -797,6 +791,7 @@ async function onGuessResult(arrayOfLettersAndStatus){
     // The game isn't over until the server says so: the opponent may still solve it
     outOfAttempts = true;
     setStatus('Out of attempts. Waiting for your opponent...');
+    showToast('Out of guesses. Waiting for your opponent', 3000);
     syncAllArrows();
     return;
   }
@@ -1137,6 +1132,7 @@ window.addEventListener('duel:self:disconnected', () => {
   // a guess typed now would be buffered and sent after the snapshot, so block input
   connectionLost = true;
   setStatus('Connection lost. Reconnecting...');
+  showToast('Connection lost. Reconnecting...', 2500);
 });
 
 window.addEventListener('duel:self:connected', () => {

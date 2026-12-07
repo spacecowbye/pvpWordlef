@@ -14,6 +14,9 @@
       --text:   #f4f0ea;
       --muted:  #8b8781;
       --green:  #538d4e;
+      --yellow: #b59f3b;
+      --gray:   #3a3a3c;
+      --red:    #e63946; /* opponent arrow, as on the duel page */
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -101,6 +104,254 @@
     }
     .play-btn:active { transform: translateY(0); }
 
+    /* ---------- Start screen: what the game is ---------- */
+    #start-screen { width: min(100%, 760px); gap: 0; }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      text-align: center;
+    }
+
+    /* One shared board, as in the duel: your letters and colours, your green arrow
+       on the left, the opponent's red arrow on the right, and their guess flashing
+       across your board as colours only */
+    .duel-demo {
+      display: grid;
+      grid-template-columns: auto auto auto;
+      align-items: center;
+      column-gap: 14px;
+    }
+    .demo-side {
+      position: relative;
+      align-self: stretch;
+      width: 34px;
+    }
+    .demo-side span {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-family: monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      transform: translateY(-50%);
+    }
+    .demo-side.you span { right: 0; flex-direction: row; }
+    .demo-side.opp span { left: 0; flex-direction: row-reverse; }
+    /* arrow tips copied from the duel page's row arrows */
+    .demo-side.you span::after {
+      content: ""; border: 6px solid transparent; border-right: 0;
+      border-left: 8px solid var(--green);
+    }
+    .demo-side.opp span::after {
+      content: ""; border: 6px solid transparent; border-left: 0;
+      border-right: 8px solid var(--red);
+    }
+
+    .demo-board {
+      --t: 34px;
+      display: grid;
+      grid-template-columns: repeat(5, var(--t));
+      grid-auto-rows: var(--t);
+      gap: 4px;
+    }
+    .demo-board i {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #2a2a2a;
+      border-radius: 3px;
+      color: #fff;
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 17px;
+      font-style: normal;
+      font-weight: 700;
+      animation: demoPop .3s cubic-bezier(.34, 1.56, .64, 1) both;
+      animation-delay: calc(var(--n, 0) * 35ms);
+    }
+    .demo-board i.g { background: var(--green);  border-color: var(--green); }
+    .demo-board i.y { background: var(--yellow); border-color: var(--yellow); }
+    .demo-board i.x { background: var(--gray);   border-color: var(--gray); }
+    /* the opponent's latest guess: colours flash in over an empty row, then fade */
+    .demo-board i[data-opp]::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 3px;
+      opacity: 0;
+      animation: oppFlash 4s ease-in-out infinite;
+      animation-delay: calc(1.2s + var(--c) * 90ms);
+    }
+    .demo-board i[data-opp="g"]::after { background: var(--green); }
+    .demo-board i[data-opp="y"]::after { background: var(--yellow); }
+    .demo-board i[data-opp="x"]::after { background: var(--gray); }
+    @keyframes oppFlash {
+      0%, 100% { opacity: 0; transform: scaleY(.2); }
+      8%, 22%  { opacity: 1; transform: none; }
+      30%      { opacity: 0; transform: none; }
+    }
+    @keyframes demoPop {
+      from { opacity: 0; transform: scale(.5); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* ---------- Title lockup ----------
+       Line 1: PLAYER vs PLAYER, squeezed together and leaning in like a face-off
+       (yours green, theirs red, as the arrows on the board). They slide in from
+       either side and bump in the middle. Line 2: WORDLE as its own row of tiles. */
+    .title {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .pvp {
+      display: flex;
+      align-items: center;
+      font-size: clamp(30px, 8.5vw, 46px);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.035em;
+      text-transform: lowercase;
+    }
+    .p1, .p2 { display: inline-block; }
+    .p1 {
+      color: var(--green);
+      transform: rotate(-4deg);
+      margin-right: -0.14em;
+      animation: faceOffLeft .55s cubic-bezier(.3, 1.6, .5, 1) both;
+    }
+    .p2 {
+      color: var(--red);
+      transform: rotate(4deg);
+      margin-left: -0.14em;
+      animation: faceOffRight .55s cubic-bezier(.3, 1.6, .5, 1) both;
+    }
+    /* sits on top of both words; the ring in the page colour cuts them like a gap */
+    .vs-badge {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      width: 1.05em;
+      height: 1.05em;
+      border-radius: 50%;
+      background: var(--text);
+      color: #000;
+      box-shadow: 0 0 0 0.11em var(--bg);
+      font-size: 0.5em;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: lowercase;
+      transform: rotate(-8deg);
+      animation: vsPop .35s cubic-bezier(.34, 1.56, .64, 1) .42s both;
+    }
+    @keyframes faceOffLeft {
+      0%   { opacity: 0; transform: translateX(-60px) rotate(-12deg); }
+      70%  { opacity: 1; transform: translateX(6px) rotate(2deg); }   /* the bump */
+      100% { transform: rotate(-4deg); }
+    }
+    @keyframes faceOffRight {
+      0%   { opacity: 0; transform: translateX(60px) rotate(12deg); }
+      70%  { opacity: 1; transform: translateX(-6px) rotate(-2deg); }
+      100% { transform: rotate(4deg); }
+    }
+    @keyframes vsPop {
+      from { opacity: 0; transform: scale(0) rotate(-90deg); }
+      to   { opacity: 1; transform: rotate(-8deg); }
+    }
+
+    .word-tiles { display: flex; gap: 5px; }
+    .word-tiles i {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border-radius: 4px;
+      color: #fff;
+      font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+      font-size: 17px;
+      font-style: normal;
+      font-weight: 700;
+      animation: tileFlipIn .45s ease both;
+      animation-delay: calc(.7s + var(--n) * 90ms);
+    }
+    .word-tiles i.g { background: var(--green); }
+    .word-tiles i.y { background: var(--yellow); }
+    .word-tiles i.x { background: var(--gray); }
+    @keyframes tileFlipIn {
+      from { opacity: 0; transform: perspective(300px) rotateX(90deg); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    .tagline {
+      max-width: 360px;
+      margin: -8px 0 4px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    #busy-note { color: var(--muted); font-size: 13px; margin: 0; }
+
+    /* How it works: three short steps */
+    .how {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      margin-top: 56px;
+      padding: 0;
+      list-style: none;
+      counter-reset: step;
+    }
+    .how li {
+      padding: 18px 18px 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #0b0b0b;
+      counter-increment: step;
+    }
+    .how li::before {
+      content: "0" counter(step);
+      display: block;
+      margin-bottom: 10px;
+      color: var(--green);
+      font-family: monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+    }
+    .how h2 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .how p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+
+    @media (max-width: 640px) {
+      .how { grid-template-columns: 1fr; margin-top: 40px; gap: 10px; }
+      .how li { padding: 14px 16px 16px; }
+      .main { justify-content: flex-start; padding-top: 32px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .demo-board i, .demo-board i[data-opp]::after,
+      .p1, .p2, .vs-badge, .word-tiles i { animation: none; }
+    }
+
     .spinner {
       width: 36px;
       height: 36px;
@@ -134,9 +385,37 @@
 
   <main class="main">
     <div id="start-screen">
-      <h1 class="welcome-title">Ready for your <span>Duel</span>?</h1>
-      <button class="play-btn" id="play-button" type="button">Play</button>
-      <p id="busy-note" role="status" hidden style="color:#8b8781;font-size:13px;margin:12px 0 0;">You're already in a game in another tab. Check there.</p>
+      <section class="hero">
+        <div class="duel-demo" aria-hidden="true">
+          <div class="demo-side you"><span style="top:93px">You</span></div>
+          <div class="demo-board"><i class="x" style="--n:0">C</i><i class="y" style="--n:1">R</i><i class="x" style="--n:2">A</i><i class="x" style="--n:3">N</i><i class="g" style="--n:4">E</i><i class="g" style="--n:5">S</i><i class="x" style="--n:6">L</i><i class="g" style="--n:7">O</i><i class="y" style="--n:8">T</i><i class="x" style="--n:9">H</i><i data-opp="g" style="--n:10;--c:0"></i><i data-opp="x" style="--n:11;--c:1"></i><i data-opp="g" style="--n:12;--c:2"></i><i data-opp="g" style="--n:13;--c:3"></i><i data-opp="x" style="--n:14;--c:4"></i><i style="--n:15"></i><i style="--n:16"></i><i style="--n:17"></i><i style="--n:18"></i><i style="--n:19"></i><i style="--n:20"></i><i style="--n:21"></i><i style="--n:22"></i><i style="--n:23"></i><i style="--n:24"></i><i style="--n:25"></i><i style="--n:26"></i><i style="--n:27"></i><i style="--n:28"></i><i style="--n:29"></i></div>
+          <div class="demo-side opp"><span style="top:131px">Opp</span></div>
+        </div>
+        <h1 class="title" aria-label="Player vs Player Wordle">
+          <span class="pvp" aria-hidden="true">
+            <span class="p1">player</span><span class="vs-badge">vs</span><span class="p2">player</span>
+          </span>
+          <span class="word-tiles" aria-hidden="true"><i class="x" style="--n:0">W</i><i class="y" style="--n:1">O</i><i class="g" style="--n:2">R</i><i class="x" style="--n:3">D</i><i class="y" style="--n:4">L</i><i class="g" style="--n:5">E</i></span>
+        </h1>
+        <p class="tagline">Race a live opponent to the same word.</p>
+        <button class="play-btn" id="play-button" type="button">Play</button>
+        <p id="busy-note" role="status" hidden>You're already in a game in another tab. Check there.</p>
+      </section>
+
+      <ol class="how" aria-label="How it works">
+        <li>
+          <h2>Get matched</h2>
+          <p>Tap Play and we pair you with a random opponent. No account, no sign-up.</p>
+        </li>
+        <li>
+          <h2>Race the same word</h2>
+          <p>You both hunt the same five-letter word: six guesses each, eight minutes on the clock.</p>
+        </li>
+        <li>
+          <h2>Watch them sweat</h2>
+          <p>Their guesses flash across your board in colour, never letters, and their arrow shows how far along they are. Taunt them while you're at it.</p>
+        </li>
+      </ol>
     </div>
 
     <div id="queue-screen" aria-live="polite">
@@ -149,6 +428,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/tabPresence.js"></script>
+<script src="/matchSound.js"></script>
 <script>
     let socket = io();
     let queuing = false;
@@ -181,6 +461,8 @@
 
   document.getElementById('play-button').addEventListener('click', async () => {
     if (queuing) return;
+    // must happen inside the tap, before any await, or iOS keeps the sound locked
+    matchSound.unlock();
     // set before the await below (up to 300ms): a second tap in that window would
     // otherwise queue a second player from this same tab
     queuing = true;
@@ -218,10 +500,19 @@
     if (queuing) leaveQueue('No opponent found. Try again.');
   });
 
+  // Match found: swords clash, then off to the duel (straight away if there's no sound)
   socket.on('matchmaking:anon:matched', ( room_id ) => {
+    if (matched) return;
     matched = true;
     localStorage.setItem("room_id",room_id);
-    window.location.href = `/duel/${room_id}`;
+
+    let queueScreen = document.getElementById('queue-screen');
+    queueScreen.querySelector('.welcome-title').innerHTML = 'Opponent <span>found</span>';
+    queueScreen.querySelector('.queue-subtitle').textContent = 'To the duel';
+    queueScreen.querySelector('.spinner').style.visibility = 'hidden';
+
+    let soundMs = matchSound.play();
+    setTimeout(() => { window.location.href = `/duel/${room_id}`; }, soundMs);
   });
 </script>
 </body>
